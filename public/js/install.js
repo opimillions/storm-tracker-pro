@@ -5,6 +5,8 @@
 (function () {
   if (window.__scpInstall) return;
   window.__scpInstall = true;
+  // Never inside the App Store app: it's already installed there.
+  if (/StormCheckProApp\//.test(navigator.userAgent || '')) return;
   var KEY = 'scpInstallDismissed';
   var standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   var ua = navigator.userAgent || '';
