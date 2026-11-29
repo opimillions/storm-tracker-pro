@@ -10,7 +10,7 @@
   var css = document.createElement('style');
   css.textContent = [
     'a[href^="/upgrade"]', 'a[href*="#pricing"]', 'a[href^="/pricing"]', 'a[href^="/affiliate"]',
-    'a[href^="/install"]', '[data-install-button]', '.upgrade-banner', '#upgradeBanner', '[data-hide-in-app]',
+    'a[href^="/install"]', '[data-install-button]', '#scpInstallBar', '.upgrade-banner', '#upgradeBanner', '[data-hide-in-app]',
   ].map(function (s) { return 'html.native-app ' + s; }).join(',') + '{display:none!important}';
   (document.head || root).appendChild(css);
 
