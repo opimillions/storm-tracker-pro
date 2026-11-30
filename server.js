@@ -976,6 +976,9 @@ app.listen(PORT, () => {
 
 dataJobs.start({ db, tierFeatures, freeAlertOps });
 
+// App Store review demo login (APP_REVIEW_ACCOUNT=email:password), kept alive with sample properties.
+require('./lib/review-demo').startReviewDemo(db);
+
 // One-time cleanup of radar tiles damaged by a cut-short write (see mesh-store),
 // then rebuild the storm summaries those bad records leaked into.
 setTimeout(() => {
