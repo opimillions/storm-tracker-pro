@@ -98,6 +98,7 @@
       if (data.success) {
         if (window.scpTrack) window.scpTrack('signup');
         // Pay-now link: account is made, go straight to Stripe for the plan in the link.
+        if (choosePlan) { window.location = '/upgrade' + (payBilling === 'year' ? '?billing=year' : ''); return; }
         if (payPlan) {
           btn.innerHTML = '<span class="spinner"></span> Opening secure checkout...';
           try {
@@ -131,9 +132,18 @@
   // Never in the iPhone app (no payments there), never with a partner invite.
   const PLANS = { starter: ['Starter', '$39/mo', '$390/yr'], pro: ['Pro', '$79/mo', '$790/yr'], team: ['Team', '$149/mo', '$1,490/yr'], enterprise: ['Enterprise', '$199/mo', '$1,990/yr'] };
   const qs = new URLSearchParams(location.search);
-  const payPlan = !inviteCode && !document.documentElement.classList.contains('native-app') && PLANS[qs.get('plan')] ? qs.get('plan') : null;
+  const noPay = inviteCode || document.documentElement.classList.contains('native-app');
+  const payPlan = !noPay && PLANS[qs.get('plan')] ? qs.get('plan') : null;
+  // plan=choose: sign up, then the plans page so they pick for themselves.
+  const choosePlan = !noPay && qs.get('plan') === 'choose';
   const payBilling = qs.get('billing') === 'year' ? 'year' : 'month';
   let btnLabel = 'Create Free Account';
+  if (choosePlan) {
+    btnLabel = 'Continue to Plans →';
+    document.getElementById('regBtn').innerHTML = btnLabel;
+    document.getElementById('trialBadge').textContent = 'Plans from $39/mo — Cancel anytime';
+    document.getElementById('trialInfo').innerHTML = '✅ Unlimited hail history reports<br>✅ Create your account, then pick the plan that fits<br>✅ Pay securely with Stripe, cancel anytime<br><a href="/register" style="font-size:0.9em">Just want 1 free report first? Start free instead</a>';
+  }
   if (payPlan) {
     const [label, m, y] = PLANS[payPlan];
     btnLabel = 'Continue to Payment →';

@@ -47,16 +47,6 @@
 
   <div id="alertMsg" class="alert" style="display:none;margin-bottom:16px"></div>
 
-  <!-- Promo Code -->
-  <div class="card" style="margin-bottom:20px;padding:20px">
-    <div style="font-weight:700;color:var(--navy);margin-bottom:8px">Have a promo code?</div>
-    <div style="display:flex;gap:10px">
-      <input type="text" id="promoCode" placeholder="Enter promo code" style="flex:1;padding:10px 14px;border:1.5px solid var(--border);border-radius:7px;font-size:0.95em;text-transform:uppercase" oninput="this.value=this.value.toUpperCase()">
-      <button onclick="applyPromo()" class="btn btn-outline btn-sm">Apply</button>
-    </div>
-    <div id="promoMsg" style="display:none;margin-top:8px;font-size:0.85em"></div>
-  </div>
-
   <div class="plans-grid">
 
     <!-- Starter -->
@@ -123,6 +113,16 @@
       <button class="btn btn-block" style="background:#7c3aed;color:white;border:none;padding:11px;border-radius:7px;font-weight:700;cursor:pointer" onclick="checkout('enterprise')">Select Enterprise</button>
     </div>
 
+  </div>
+
+  <!-- Promo Code -->
+  <div class="card" style="margin-bottom:20px;padding:20px;max-width:560px;margin-left:auto;margin-right:auto">
+    <div style="font-weight:700;color:var(--navy);margin-bottom:8px">Have a promo code?</div>
+    <div style="display:flex;gap:10px">
+      <input type="text" id="promoCode" placeholder="Enter promo code" style="flex:1;padding:10px 14px;border:1.5px solid var(--border);border-radius:7px;font-size:0.95em;text-transform:uppercase" oninput="this.value=this.value.toUpperCase()">
+      <button onclick="applyPromo()" class="btn btn-outline btn-sm">Apply</button>
+    </div>
+    <div id="promoMsg" style="display:none;margin-top:8px;font-size:0.85em"></div>
   </div>
 
   <div class="compare-note">All plans include: radar hail at the property · verified storm dates · date-of-loss finder · hail, wind &amp; tornado history · branded PDF and Storm Disclosure reports</div>
