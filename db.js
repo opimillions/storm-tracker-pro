@@ -444,6 +444,17 @@ const affiliateOps = {
     return affiliates.find({}).sort({ totalEarned: -1 });
   },
 
+  async setEnabled(code, enabled) {
+    return affiliates.update({ code: String(code).toUpperCase() }, { $set: { enabled: !!enabled } });
+  },
+
+  // Money actually sent to the affiliate, kept as a list so the report can show history.
+  async recordPayout(code, amount, note, by) {
+    const entry = { amount: Math.round(amount * 100) / 100, note: String(note || '').slice(0, 200), by: by || null, date: new Date().toISOString() };
+    await affiliates.update({ code: String(code).toUpperCase() }, { $push: { payouts: entry } });
+    return entry;
+  },
+
   async getStats() {
     const all = await affiliates.find({});
     return {
