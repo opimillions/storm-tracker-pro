@@ -21,6 +21,9 @@
     .storm-card.hail-large { border-left-color: #c0392b; }
     .storm-card.hail-med { border-left-color: #e67e22; }
     .storm-card.wind { border-left-color: #3498db; }
+    .storm-card[data-date] { cursor: pointer; transition: box-shadow .12s, transform .12s; }
+    .storm-card[data-date]:hover { box-shadow: 0 6px 16px rgba(0,0,0,0.12); }
+    .storm-card[data-date]:active { transform: scale(0.99); }
     .storm-card-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
     .storm-type-badge { padding: 3px 10px; border-radius: 20px; font-size: 0.75em; font-weight: 700; }
     .badge-tornado { background: #f3e8ff; color: #7c3aed; }
@@ -51,7 +54,7 @@
 
   <div class="storm-header">
     <h1>⚡ Recent Storm Activity</h1>
-    <p>Significant hail, tornado, and wind events in your service areas — last 14 days. Click any event to generate a lead list.</p>
+    <p>Significant hail, tornado, and wind events in your service areas — last 14 days. Tap any storm to see it on the Hail Map.</p>
   </div>
 
   <!-- Tabs -->
@@ -289,7 +292,7 @@ function renderList() {
     const cardClass = hasTornado ? 'tornado' : maxHail >= 1.5 ? 'hail-large' : maxHail >= 0.75 ? 'hail-med' : 'wind';
 
     return `
-      <div class="storm-card ${cardClass}">
+      <div class="storm-card ${cardClass}" data-date="${date}" title="Tap to see this storm on the Hail Map">
         <div class="storm-card-header">
           <div>
             <div style="font-size:0.82em;color:var(--muted);margin-bottom:4px">${dateLabel}</div>
@@ -308,6 +311,7 @@ function renderList() {
         </div>
         <div class="storm-action">
           <a href="/leads" class="btn btn-primary btn-sm" onclick="sessionStorage.setItem('stormDate','${date}')">📋 Generate Lead List</a>
+          <a href="${stormMapUrl(date)}" class="btn btn-outline btn-sm">🗺️ View on Map</a>
           <a href="/dashboard" class="btn btn-outline btn-sm">🔍 Look Up Address</a>
         </div>
       </div>
@@ -316,6 +320,26 @@ function renderList() {
 
   el.innerHTML = html;
 }
+
+// Hail Map link for one storm day, framed on that day's reports
+function stormMapUrl(date) {
+  const pts = allEvents.filter(e => e.date === date && Number.isFinite(+e.lat) && Number.isFinite(+e.lon));
+  let url = `/hailmap?date=${encodeURIComponent(date)}`;
+  if (pts.length) {
+    const lats = pts.map(e => +e.lat), lons = pts.map(e => +e.lon);
+    const pad = 0.15, f = v => v.toFixed(3);
+    url += `&s=${f(Math.min(...lats) - pad)}&w=${f(Math.min(...lons) - pad)}&n=${f(Math.max(...lats) + pad)}&e=${f(Math.max(...lons) + pad)}`;
+  }
+  return url;
+}
+
+// Tap (or double-tap) anywhere on a storm card to open it on the Hail Map.
+// Taps on the card's own buttons keep doing what they do.
+document.getElementById('stormList').addEventListener('click', ev => {
+  if (ev.target.closest('a, button')) return;
+  const card = ev.target.closest('.storm-card[data-date]');
+  if (card) location.href = stormMapUrl(card.dataset.date);
+});
 
 function switchTab(name) {
   document.querySelectorAll('.storm-tab').forEach((t,i) => t.classList.toggle('active', ['map','list'][i]===name));
