@@ -143,8 +143,8 @@ async function init() {
     const link = `${base}/api/ref/${affiliate.code}`;
     document.getElementById('refLink').value = link;
     document.getElementById('refCode').textContent = affiliate.code;
-    document.getElementById('payLinks').innerHTML = [['choose', 'month', 'Let them pick a plan'], ['pro', 'month', 'Pro monthly ($79/mo)'], ['pro', 'year', 'Pro yearly ($790/yr)'], ['team', 'month', 'Team monthly ($149/mo)'], ['starter', 'month', 'Starter monthly ($39/mo)']]
-      .map(([p, b, label]) => `<div class="ref-link" style="margin-bottom:8px"><span style="min-width:170px;font-size:0.88em">${label}</span><input type="text" readonly value="${link}?plan=${p}&billing=${b}"><button class="btn btn-primary btn-sm" onclick="copyText(this)">📋 Copy</button></div>`).join('');
+    document.getElementById('payLinks').innerHTML = [['choose', 'month', 'Let them pick a plan (from $39/mo)'], ['pro', 'month', 'Pro monthly ($79/mo)'], ['pro', 'year', 'Pro yearly ($790/yr)'], ['team', 'month', 'Team monthly ($149/mo)'], ['starter', 'month', 'Starter monthly ($39/mo)']]
+      .map(([p, b, label]) => `<div class="ref-link" style="margin-bottom:8px"><span style="min-width:210px;font-size:1.05em;font-weight:700;color:#fff">${label.replace(/ \((.*)\)$/, '')}${/\(/.test(label) ? '<br><span style="font-weight:600;font-size:0.85em;color:#22d3ee">' + label.match(/\((.*)\)$/)[1] + '</span>' : ''}</span><input type="text" readonly value="${link}?plan=${p}&billing=${b}"><button class="btn btn-primary btn-sm" onclick="copyText(this)">📋 Copy</button></div>`).join('');
     document.getElementById('statReferrals').textContent = affiliate.totalReferrals || 0;
     document.getElementById('statActive').textContent = affiliate.activeReferrals || 0;
     document.getElementById('statEarned').textContent = '$' + (affiliate.totalEarned || 0).toFixed(2);
