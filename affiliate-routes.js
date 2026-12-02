@@ -51,6 +51,9 @@ module.exports = function(app, { requireAuth, requireAdmin, affiliateOps, AFFILI
     if (aff) {
       res.cookie('ref', code, { maxAge: 30*24*60*60*1000, httpOnly: false, path: '/' });
     }
-    res.redirect('/register' + (req.query.next ? '?next=' + req.query.next : ''));
+    // ?plan=pro&billing=year sends them on to Stripe checkout right after sign-up.
+    const plan = ['starter', 'pro', 'team', 'enterprise'].includes(String(req.query.plan || '').toLowerCase()) ? String(req.query.plan).toLowerCase() : null;
+    const billing = req.query.billing === 'year' ? 'year' : 'month';
+    res.redirect('/register' + (plan ? `?plan=${plan}&billing=${billing}` : ''));
   });
 };
