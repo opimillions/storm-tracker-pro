@@ -360,7 +360,7 @@ app.get('/upgrade', requireAuth, (req, res) => {
 // User info API
 // iPhone app link shown after checkout and in the welcome email.
 // Set APP_STORE_URL in Railway to the app's apps.apple.com link.
-const APP_STORE_URL = process.env.APP_STORE_URL || 'https://apps.apple.com/us/search?term=StormCheckPro';
+const APP_STORE_URL = process.env.APP_STORE_URL || 'https://apps.apple.com/us/app/stormcheckpro/id6837401370';
 app.get('/api/app-links', (req, res) => res.json({ ios: APP_STORE_URL }));
 
 app.get('/api/me', requireAuth, async (req, res) => {

@@ -786,7 +786,7 @@ function showAlert(msg, type='info') {
 // After checkout (in a browser): offer the iPhone app. Hidden inside the app itself.
 async function showAppDownload() {
   if (/StormCheckProApp\//.test(navigator.userAgent)) return;
-  let url = 'https://apps.apple.com/us/search?term=StormCheckPro';
+  let url = 'https://apps.apple.com/us/app/stormcheckpro/id6837401370';
   try { const r = await fetch('/api/app-links'); if (r.ok) url = (await r.json()).ios || url; } catch (e) {}
   const box = document.createElement('div');
   box.setAttribute('data-hide-in-app', '');
