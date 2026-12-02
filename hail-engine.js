@@ -3,6 +3,7 @@
  * Same SPC data source as HAIL-REPORT-GENERATOR.js
  */
 const axios = require('axios');
+const { addressCandidates, streetOnly, zipToState } = require('./lib/address-normalize');
 
 const MIN_HAIL_SIZE = 0.50; // Match HailRecon — include marble size (0.50") and larger
 
@@ -32,26 +33,25 @@ const STATE_ABBR = { alabama:'AL',alaska:'AK',arizona:'AZ',arkansas:'AR',califor
 
 // Census geocoder first (exact rooftop-ish matches); OpenStreetMap as a fallback
 // for addresses Census can't match (new builds, odd formatting, missing ZIP).
-async function geocodeAddress(address) {
-  const q = String(address || '').replace(/\s+/g, ' ').trim();
-  if (!q) return null;
+async function censusMatch(q) {
   try {
     const response = await axios.get('https://geocoding.geo.census.gov/geocoder/locations/onelineaddress', {
       params: { address: q, benchmark: 'Public_AR_Current', format: 'json' },
       timeout: 10000
     });
-    const matches = response.data.result?.addressMatches || [];
-    if (matches.length) {
-      const m = matches[0];
-      return {
-        lat: parseFloat(m.coordinates.y),
-        lon: parseFloat(m.coordinates.x),
-        formattedAddress: m.matchedAddress,
-        state: m.addressComponents.state,
-        zip: m.addressComponents.zip,
-      };
-    }
-  } catch (err) { /* fall through */ }
+    const m = (response.data.result?.addressMatches || [])[0];
+    if (!m) return null;
+    return {
+      lat: parseFloat(m.coordinates.y),
+      lon: parseFloat(m.coordinates.x),
+      formattedAddress: m.matchedAddress,
+      state: m.addressComponents.state,
+      zip: m.addressComponents.zip,
+    };
+  } catch (err) { return null; }
+}
+
+async function osmMatch(q) {
   try {
     const r = await axios.get('https://nominatim.openstreetmap.org/search', {
       params: { q, format: 'jsonv2', countrycodes: 'us', addressdetails: 1, limit: 1 },
@@ -69,9 +69,27 @@ async function geocodeAddress(address) {
       formattedAddress: [line1, city, [state, a.postcode].filter(Boolean).join(' ')].filter(Boolean).join(', ').toUpperCase() || q,
       state, zip: a.postcode || '',
     };
-  } catch (err) {
-    return null;
+  } catch (err) { return null; }
+}
+
+async function geocodeAddress(address) {
+  const q = String(address || '').replace(/\s+/g, ' ').trim();
+  if (!q) return null;
+  // Try the address as typed, then cleaned-up spellings ("Co Rd" -> "County Road",
+  // state filled in from the ZIP, county name dropped).
+  const tries = addressCandidates(q);
+  for (const t of tries) { const g = await censusMatch(t); if (g) return g; }
+  for (const t of tries.slice(-2)) { const g = await osmMatch(t); if (g) return g; }
+  // Last resort for rural addresses the databases don't list house by house:
+  // the road itself in that town. Hail swaths are miles wide, so this is close enough.
+  const last = tries[tries.length - 1];
+  const zip = (last.match(/\b(\d{5})(?:-\d{4})?\s*$/) || [])[1];
+  const street = zip && streetOnly(last);
+  if (street) {
+    const g = await osmMatch(street);
+    if (g && g.state && g.state === zipToState(zip)) return { ...g, approximate: true, formattedAddress: `${tries[tries.length - 1].toUpperCase()} (approx. location)` };
   }
+  return null;
 }
 
 // Event types to fetch from SPC
