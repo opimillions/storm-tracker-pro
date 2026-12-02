@@ -137,10 +137,11 @@
   <!-- Affiliates Tab -->
   <div class="tab-panel" id="tab-affiliates">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
-      <p style="font-size:0.88em;color:var(--muted);margin:0;max-width:640px">Who signed up under each affiliate link, what those clients have actually paid (from Stripe, after discounts and refunds), the 20% recurring commission, and what's still owed after payouts you've recorded.</p>
+      <p style="font-size:0.88em;color:var(--muted);margin:0;max-width:640px">Who signed up under each affiliate link, what those clients have actually paid (from Stripe, after discounts and refunds), the 20% recurring commission, and what's owed. Commission is held 60 days after each payment (refund and chargeback window) before it counts as owed.</p>
       <a class="btn btn-outline btn-sm" href="/api/admin/affiliate-report.csv">⬇ Download CSV</a>
     </div>
-    <div id="affTotals" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px"></div>
+    <style>#affTotals .stat-card{padding:14px 16px}#affTotals .val{font-size:1.45em}</style>
+    <div id="affTotals" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:10px;margin-bottom:16px"></div>
     <div id="affRoot">Loading…</div>
   </div>
 
@@ -488,8 +489,8 @@ async function loadAffiliates() {
   const t = r.totals;
   document.getElementById('affTotals').innerHTML = [
     [t.affiliates, 'Affiliates'], [t.signups, 'Clients signed up'], [t.payingNow, 'Paying now'],
-    [money(t.revenue), 'Client revenue'], [money(t.commission), 'Commission earned'], [money(t.owed), 'Owed now'],
-  ].map(([v, l], i) => `<div class="stat-card${i === 5 ? ' accent' : ''}"><div class="val">${v}</div><div class="lbl">${l}</div></div>`).join('');
+    [money(t.revenue), 'Client revenue'], [money(t.commission), 'Commission earned'], [money(t.onHold), 'On 60-day hold'], [money(t.owed), 'Owed now'],
+  ].map(([v, l], i) => `<div class="stat-card${i === 6 ? ' accent' : ''}"><div class="val">${v}</div><div class="lbl">${l}</div></div>`).join('');
   if (!r.affiliates.length) { root.innerHTML = '<div class="card">No affiliates yet.</div>'; return; }
   root.innerHTML = r.affiliates.map(a => `
     <div class="card" style="margin-bottom:12px;padding:16px">
@@ -500,6 +501,7 @@ async function loadAffiliates() {
           <div><b style="font-size:1.25em">${a.signups}</b><br>signed up</div>
           <div><b style="font-size:1.25em">${a.payingNow}</b><br>paying</div>
           <div><b style="font-size:1.25em">${money(a.commission)}</b><br>earned</div>
+          <div><b style="font-size:1.25em">${money(a.onHold)}</b><br>on hold${a.nextRelease ? '<br><span style="color:var(--muted)">next ' + mdY(a.nextRelease) + '</span>' : ''}</div>
           <div><b style="font-size:1.25em">${money(a.paidOut)}</b><br>paid out</div>
           <div><b style="font-size:1.25em;color:${a.owed > 0 ? '#b45309' : 'inherit'}">${money(a.owed)}</b><br>owed</div>
         </div>
@@ -509,16 +511,17 @@ async function loadAffiliates() {
         ${a.referrals.length ? `<button class="btn btn-outline btn-sm" onclick="this.closest('.card').querySelector('.aff-detail').hidden ^= 1">Show ${a.referrals.length} client${a.referrals.length === 1 ? '' : 's'}</button>` : ''}
       </div>
       <div class="aff-detail" hidden style="margin-top:12px;overflow-x:auto">
-        <table><thead><tr><th>Client</th><th>Signed up</th><th>Plan</th><th>Status</th><th>Paid</th><th>Commission</th></tr></thead><tbody>
-        ${a.referrals.map(c => `<tr><td><b>${escA(c.name)}</b><br><span style="color:var(--muted);font-size:0.85em">${escA(c.email)}${c.company ? ' · ' + escA(c.company) : ''}</span></td><td>${mdY(c.joined)}</td><td>${escA(c.plan)}</td><td>${escA(c.status)}</td><td>${money(c.paid)}</td><td>${money(c.commission)}</td></tr>`).join('')}
+        <table><thead><tr><th>Client</th><th>Signed up</th><th>Plan</th><th>Status</th><th>Paid</th><th>Commission</th><th>On hold</th></tr></thead><tbody>
+        ${a.referrals.map(c => `<tr><td><b>${escA(c.name)}</b><br><span style="color:var(--muted);font-size:0.85em">${escA(c.email)}${c.company ? ' · ' + escA(c.company) : ''}</span></td><td>${mdY(c.joined)}</td><td>${escA(c.plan)}</td><td>${escA(c.status)}</td><td>${money(c.paid)}</td><td>${money(c.commission)}</td><td>${c.onHold ? money(c.onHold) + '<br><span style="color:var(--muted);font-size:0.85em">clears ' + mdY(c.nextRelease) + '</span>' : '—'}</td></tr>`).join('')}
         </tbody></table>
         ${a.payouts.length ? `<div style="margin-top:10px;font-size:0.85em"><b>Payouts:</b> ${a.payouts.map(p => `${mdY(p.date)} ${money(p.amount)}${p.note ? ' (' + escA(p.note) + ')' : ''}`).join(' · ')}</div>` : ''}
       </div>
     </div>`).join('');
 }
 async function recordAffPayout(code, owed) {
-  const amt = prompt(`Amount you paid ${code}:`, owed > 0 ? owed.toFixed(2) : '');
+  const amt = prompt(`Amount you paid ${code} (owed now, past the 60-day hold: ${money(owed)}):`, owed > 0 ? owed.toFixed(2) : '');
   if (amt === null) return;
+  if (+amt > owed && !confirm(`${money(+amt)} is more than the ${money(owed)} that has cleared the 60-day hold. Record it anyway?`)) return;
   const note = prompt('Note (optional), e.g. "Zelle 12-02-2026":', '') || '';
   const res = await fetch(`/api/admin/affiliates/${encodeURIComponent(code)}/payout`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ amount: amt, note }) });
   const d = await res.json();

@@ -11,7 +11,8 @@ async function report(affiliateOps, AFFILIATE_COMMISSION, only) {
   const stripe = process.env.STRIPE_SECRET_KEY ? require('stripe')(process.env.STRIPE_SECRET_KEY) : null;
   const all = only ? [only] : await affiliateOps.getAll();
   const users = await db.userOps.getAll();
-  return buildAffiliateReport({ affiliates: all, users, rate: AFFILIATE_COMMISSION, paidFor: id => stripePaidFor(stripe, id) });
+  const holdDays = parseInt(process.env.AFFILIATE_HOLD_DAYS, 10) >= 0 ? parseInt(process.env.AFFILIATE_HOLD_DAYS, 10) : 60;
+  return buildAffiliateReport({ affiliates: all, users, rate: AFFILIATE_COMMISSION, paidFor: id => stripePaidFor(stripe, id), holdDays });
 }
 
 module.exports = function(app, { requireAuth, requireAdmin, affiliateOps, AFFILIATE_COMMISSION }) {
@@ -27,7 +28,7 @@ module.exports = function(app, { requireAuth, requireAdmin, affiliateOps, AFFILI
     if (aff) {
       try {
         const r = (await report(affiliateOps, AFFILIATE_COMMISSION, aff)).affiliates[0];
-        aff = { ...aff, totalReferrals: r.signups, activeReferrals: r.payingNow, totalEarned: r.commission, pendingPayout: r.owed };
+        aff = { ...aff, totalReferrals: r.signups, activeReferrals: r.payingNow, totalEarned: r.commission, pendingPayout: Math.max(0, r.owed), onHold: r.onHold, nextRelease: r.nextRelease };
       } catch (e) { console.error('[affiliate] earnings', e.message); }
     }
     res.json({ affiliate: aff, commissionRate: AFFILIATE_COMMISSION });
@@ -69,10 +70,10 @@ module.exports = function(app, { requireAuth, requireAdmin, affiliateOps, AFFILI
       const r = await report(affiliateOps, AFFILIATE_COMMISSION);
       const d = v => { if (!v) return ''; const [y, m, dd] = String(v).slice(0, 10).split('-'); return `${m}-${dd}-${y}`; };
       const safe = v => { const s = v == null ? '' : String(v); return /^[=+\-@\t\r]/.test(s) ? "'" + s : s; };
-      const rows = [['Affiliate', 'Code', 'Affiliate Email', 'Client', 'Client Email', 'Company', 'Signed Up', 'Plan', 'Status', 'Client Paid ($)', 'Commission ($)', 'Affiliate Total Owed ($)']];
+      const rows = [['Affiliate', 'Code', 'Affiliate Email', 'Client', 'Client Email', 'Company', 'Signed Up', 'Plan', 'Status', 'Client Paid ($)', 'Commission ($)', 'On 60-Day Hold ($)', 'Affiliate Total Owed ($)']];
       for (const a of r.affiliates) {
-        if (!a.referrals.length) rows.push([a.name, a.code, a.email, '(no sign-ups yet)', '', '', '', '', '', 0, 0, a.owed]);
-        for (const c of a.referrals) rows.push([a.name, a.code, a.email, c.name, c.email, c.company, d(c.joined), c.plan, c.status, c.paid.toFixed(2), c.commission.toFixed(2), a.owed.toFixed(2)]);
+        if (!a.referrals.length) rows.push([a.name, a.code, a.email, '(no sign-ups yet)', '', '', '', '', '', 0, 0, 0, a.owed]);
+        for (const c of a.referrals) rows.push([a.name, a.code, a.email, c.name, c.email, c.company, d(c.joined), c.plan, c.status, c.paid.toFixed(2), c.commission.toFixed(2), c.onHold.toFixed(2), a.owed.toFixed(2)]);
       }
       const { toCsv } = require('./lib/csv');
       res.set('Content-Type', 'text/csv; charset=utf-8');

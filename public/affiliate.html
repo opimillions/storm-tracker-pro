@@ -81,7 +81,7 @@
       <div class="stat-card"><div class="val" id="statReferrals">0</div><div class="lbl">Total Referrals</div></div>
       <div class="stat-card"><div class="val" id="statActive">0</div><div class="lbl">Active Subscribers</div></div>
       <div class="stat-card"><div class="val" id="statEarned">$0</div><div class="lbl">Total Earned</div></div>
-      <div class="stat-card" style="border-left-color:#22c55e"><div class="val" id="statPending" style="color:#22c55e">$0</div><div class="lbl">Pending Payout</div></div>
+      <div class="stat-card" style="border-left-color:#22c55e"><div class="val" id="statPending" style="color:#22c55e">$0</div><div class="lbl">Ready for Payout</div><div id="statHold" style="font-size:0.78em;color:var(--muted);margin-top:4px"></div></div>
     </div>
 
     <!-- Payout request -->
@@ -122,7 +122,7 @@
       </div>
       <div class="step">
         <div class="step-num">3</div>
-        <div class="step-text"><h4>They subscribe</h4><p>When they choose a plan and pay, you earn 20% of their monthly payment.</p></div>
+        <div class="step-text"><h4>They subscribe</h4><p>When they choose a plan and pay, you earn 20% of every payment. Each commission is ready for payout 60 days after the client pays, once it's past the refund and chargeback window.</p></div>
       </div>
       <div class="step">
         <div class="step-num">4</div>
@@ -165,6 +165,10 @@ async function init() {
     document.getElementById('statActive').textContent = affiliate.activeReferrals || 0;
     document.getElementById('statEarned').textContent = '$' + (affiliate.totalEarned || 0).toFixed(2);
     document.getElementById('statPending').textContent = '$' + (affiliate.pendingPayout || 0).toFixed(2);
+    if (affiliate.onHold > 0) {
+      const [y, m, d] = String(affiliate.nextRelease || '').slice(0, 10).split('-');
+      document.getElementById('statHold').textContent = '+ $' + affiliate.onHold.toFixed(2) + ' on 60-day hold' + (y ? ' (next clears ' + m + '-' + d + '-' + y + ')' : '');
+    }
   }
 }
 
