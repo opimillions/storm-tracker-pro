@@ -62,6 +62,7 @@
     <div class="tab" onclick="switchTab('pros')">Find a Pro</div>
     <div class="tab" onclick="switchTab('security')">Security &amp; Backups</div>
     <div class="tab" onclick="switchTab('referrals')">Referrals &amp; Partners</div>
+    <div class="tab" onclick="switchTab('affiliates')">Affiliates</div>
   </div>
 
   <!-- Users Tab -->
@@ -131,6 +132,16 @@
   <!-- Referrals Tab -->
   <div class="tab-panel" id="tab-referrals">
     <div id="referralsRoot" style="display:grid;gap:16px">Loading…</div>
+  </div>
+
+  <!-- Affiliates Tab -->
+  <div class="tab-panel" id="tab-affiliates">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+      <p style="font-size:0.88em;color:var(--muted);margin:0;max-width:640px">Who signed up under each affiliate link, what those clients have actually paid (from Stripe, after discounts and refunds), the 20% recurring commission, and what's still owed after payouts you've recorded.</p>
+      <a class="btn btn-outline btn-sm" href="/api/admin/affiliate-report.csv">⬇ Download CSV</a>
+    </div>
+    <div id="affTotals" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px"></div>
+    <div id="affRoot">Loading…</div>
   </div>
 
   <!-- Security Tab -->
@@ -453,7 +464,7 @@ async function addUser() {
 }
 
 function switchTab(name) {
-  document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', ['users','lookups','alerts','reviews','data','recaps','pros','security','referrals'][i]===name));
+  document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', ['users','lookups','alerts','reviews','data','recaps','pros','security','referrals','affiliates'][i]===name));
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
   document.getElementById('tab-'+name).classList.add('active');
   if (name === 'reviews') loadReviews();
@@ -462,6 +473,57 @@ function switchTab(name) {
   if (name === 'pros') loadPros();
   if (name === 'security') loadSecurity();
   if (name === 'referrals') loadReferrals();
+  if (name === 'affiliates') loadAffiliates();
+}
+
+// ── Affiliates report ──────────────────────────────────────────────
+const money = n => '$' + (+n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const mdY = v => { if (!v) return ''; const [y, m, d] = String(v).slice(0, 10).split('-'); return `${m}-${d}-${y}`; };
+async function loadAffiliates() {
+  const root = document.getElementById('affRoot');
+  root.textContent = 'Loading… (checking payments in Stripe)';
+  const res = await fetch('/api/admin/affiliate-report');
+  const r = await res.json();
+  if (!res.ok) { root.textContent = r.error || 'Could not load the report.'; return; }
+  const t = r.totals;
+  document.getElementById('affTotals').innerHTML = [
+    [t.affiliates, 'Affiliates'], [t.signups, 'Clients signed up'], [t.payingNow, 'Paying now'],
+    [money(t.revenue), 'Client revenue'], [money(t.commission), 'Commission earned'], [money(t.owed), 'Owed now'],
+  ].map(([v, l], i) => `<div class="stat-card${i === 5 ? ' accent' : ''}"><div class="val">${v}</div><div class="lbl">${l}</div></div>`).join('');
+  if (!r.affiliates.length) { root.innerHTML = '<div class="card">No affiliates yet.</div>'; return; }
+  root.innerHTML = r.affiliates.map(a => `
+    <div class="card" style="margin-bottom:12px;padding:16px">
+      <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start">
+        <div><div style="font-weight:800;font-size:1.1em;color:var(--navy)">${escA(a.name)} <span style="font-weight:600;color:var(--muted);font-size:0.8em">· ${escA(a.code)}${a.enabled ? '' : ' · turned off'}</span></div>
+          <div style="font-size:0.85em;color:var(--muted)">${escA(a.email)} · joined ${mdY(a.joined)}</div></div>
+        <div style="display:flex;gap:18px;flex-wrap:wrap;text-align:right;font-size:0.85em">
+          <div><b style="font-size:1.25em">${a.signups}</b><br>signed up</div>
+          <div><b style="font-size:1.25em">${a.payingNow}</b><br>paying</div>
+          <div><b style="font-size:1.25em">${money(a.commission)}</b><br>earned</div>
+          <div><b style="font-size:1.25em">${money(a.paidOut)}</b><br>paid out</div>
+          <div><b style="font-size:1.25em;color:${a.owed > 0 ? '#b45309' : 'inherit'}">${money(a.owed)}</b><br>owed</div>
+        </div>
+      </div>
+      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-primary btn-sm" onclick="recordAffPayout('${escA(a.code)}', ${a.owed})">Record payout</button>
+        ${a.referrals.length ? `<button class="btn btn-outline btn-sm" onclick="this.closest('.card').querySelector('.aff-detail').hidden ^= 1">Show ${a.referrals.length} client${a.referrals.length === 1 ? '' : 's'}</button>` : ''}
+      </div>
+      <div class="aff-detail" hidden style="margin-top:12px;overflow-x:auto">
+        <table><thead><tr><th>Client</th><th>Signed up</th><th>Plan</th><th>Status</th><th>Paid</th><th>Commission</th></tr></thead><tbody>
+        ${a.referrals.map(c => `<tr><td><b>${escA(c.name)}</b><br><span style="color:var(--muted);font-size:0.85em">${escA(c.email)}${c.company ? ' · ' + escA(c.company) : ''}</span></td><td>${mdY(c.joined)}</td><td>${escA(c.plan)}</td><td>${escA(c.status)}</td><td>${money(c.paid)}</td><td>${money(c.commission)}</td></tr>`).join('')}
+        </tbody></table>
+        ${a.payouts.length ? `<div style="margin-top:10px;font-size:0.85em"><b>Payouts:</b> ${a.payouts.map(p => `${mdY(p.date)} ${money(p.amount)}${p.note ? ' (' + escA(p.note) + ')' : ''}`).join(' · ')}</div>` : ''}
+      </div>
+    </div>`).join('');
+}
+async function recordAffPayout(code, owed) {
+  const amt = prompt(`Amount you paid ${code}:`, owed > 0 ? owed.toFixed(2) : '');
+  if (amt === null) return;
+  const note = prompt('Note (optional), e.g. "Zelle 12-02-2026":', '') || '';
+  const res = await fetch(`/api/admin/affiliates/${encodeURIComponent(code)}/payout`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ amount: amt, note }) });
+  const d = await res.json();
+  if (!res.ok) return alert(d.error || 'Could not record the payout.');
+  loadAffiliates();
 }
 
 async function logout() {
