@@ -12,6 +12,12 @@
     .ref-box p { opacity: 0.8; font-size: 0.9em; margin-bottom: 20px; }
     .ref-link { display: flex; gap: 10px; align-items: center; }
     .ref-link input { flex: 1; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.3); color: white; padding: 12px 16px; border-radius: 8px; font-size: 0.95em; font-family: monospace; }
+    .pay-row { display: flex; align-items: center; gap: 14px; background: rgba(255,255,255,0.06); border-left: 5px solid; border-radius: 10px; padding: 14px 16px; margin-bottom: 10px; }
+    .pay-label { min-width: 230px; }
+    .pay-name { font-size: 1.35em; font-weight: 800; color: #fff; line-height: 1.15; }
+    .pay-price { font-size: 1em; font-weight: 700; margin-top: 3px; }
+    .pay-url { flex: 1; min-width: 0; background: transparent; border: none; color: rgba(255,255,255,0.45); font-family: monospace; font-size: 0.75em; padding: 4px 0; }
+    @media (max-width: 640px) { .pay-row { flex-wrap: wrap; } .pay-label { min-width: 0; flex: 1 1 100%; } }
     .ref-link input::placeholder { color: rgba(255,255,255,0.4); }
     .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; margin-bottom: 24px; }
     .stat-card { background: white; border-radius: 10px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.07); border-left: 4px solid var(--accent); }
@@ -143,8 +149,18 @@ async function init() {
     const link = `${base}/api/ref/${affiliate.code}`;
     document.getElementById('refLink').value = link;
     document.getElementById('refCode').textContent = affiliate.code;
-    document.getElementById('payLinks').innerHTML = [['choose', 'month', 'Let them pick a plan (from $39/mo)'], ['pro', 'month', 'Pro monthly ($79/mo)'], ['pro', 'year', 'Pro yearly ($790/yr)'], ['team', 'month', 'Team monthly ($149/mo)'], ['starter', 'month', 'Starter monthly ($39/mo)']]
-      .map(([p, b, label]) => `<div class="ref-link" style="margin-bottom:8px"><span style="min-width:210px;font-size:1.05em;font-weight:700;color:#fff">${label.replace(/ \((.*)\)$/, '')}${/\(/.test(label) ? '<br><span style="font-weight:600;font-size:0.85em;color:#22d3ee">' + label.match(/\((.*)\)$/)[1] + '</span>' : ''}</span><input type="text" readonly value="${link}?plan=${p}&billing=${b}"><button class="btn btn-primary btn-sm" onclick="copyText(this)">📋 Copy</button></div>`).join('');
+    // Each pay-now link: big plan name + colored price on the left, small link, Copy button.
+    document.getElementById('payLinks').innerHTML = [
+      ['choose', 'month', 'Let them pick a plan', 'from $39/mo', '#22c55e'],
+      ['pro', 'month', 'Pro', '$79 / month', '#22d3ee'],
+      ['pro', 'year', 'Pro', '$790 / year · 2 months free', '#22d3ee'],
+      ['team', 'month', 'Team', '$149 / month', '#f59e0b'],
+      ['starter', 'month', 'Starter', '$39 / month', '#cbd5e1'],
+    ].map(([p, b, name, price, color]) => `<div class="pay-row" style="border-left-color:${color}">
+        <div class="pay-label"><div class="pay-name">${name}</div><div class="pay-price" style="color:${color}">${price}</div></div>
+        <input class="pay-url" type="text" readonly value="${link}?plan=${p}&billing=${b}" aria-label="${name} ${price} link">
+        <button class="btn btn-primary" onclick="copyText(this)">📋 Copy</button>
+      </div>`).join('');
     document.getElementById('statReferrals').textContent = affiliate.totalReferrals || 0;
     document.getElementById('statActive').textContent = affiliate.activeReferrals || 0;
     document.getElementById('statEarned').textContent = '$' + (affiliate.totalEarned || 0).toFixed(2);
