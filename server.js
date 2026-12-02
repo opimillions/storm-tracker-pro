@@ -77,6 +77,7 @@ app.post('/api/stripe/webhook', express.raw({ type: 'application/json' }), async
           await userOps.update(user._id, { paidTier: purchasedTier });
           if (user.referredBy) { try { await affiliateOps.recordReferral(user.referredBy, user._id, purchasedTier); } catch (e) { /* non-fatal */ } }
           console.log('Subscription activated: ' + user.email + ' -> ' + purchasedTier);
+          sendWelcomeEmail(user.email || email, purchasedTier).catch(e => console.error('Welcome email failed:', e.message));
         }
         break;
       }
@@ -101,6 +102,21 @@ app.post('/api/stripe/webhook', express.raw({ type: 'application/json' }), async
   }
   res.json({ received: true });
 });
+
+async function sendWelcomeEmail(to, tier) {
+  const mailer = require('./lib/mailer');
+  if (!to || !mailer.isConfigured()) return;
+  const baseUrl = process.env.BASE_URL || 'https://stormcheckpro.thepublicadjustertx.com';
+  const btn = (href, label, bg) => `<a href="${href}" style="display:inline-block;background:${bg};color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold;margin:4px 8px 4px 0">${label}</a>`;
+  await mailer.sendMail({
+    to,
+    subject: "You're all set on StormCheck Pro: get the iPhone app",
+    html: mailer.layout('Welcome to StormCheck Pro', `<p>Your subscription is active. Thank you!</p>
+      <p><strong>Get the iPhone app</strong> and sign in with this same email and password. Everything in your plan works in the app.</p>
+      <p>${btn(APP_STORE_URL, '📱 Download the iPhone app', '#172235')}${btn(baseUrl + '/dashboard', 'Open StormCheck Pro', '#0E7490')}</p>
+      <p style="color:#5b6a80;font-size:13px">Manage or cancel your plan anytime from Settings on the website.</p>`),
+  });
+}
 
 app.use(compression());
 app.use(express.json({ limit: '2mb' }));
@@ -342,6 +358,11 @@ app.get('/upgrade', requireAuth, (req, res) => {
 });
 
 // User info API
+// iPhone app link shown after checkout and in the welcome email.
+// Set APP_STORE_URL in Railway to the app's apps.apple.com link.
+const APP_STORE_URL = process.env.APP_STORE_URL || 'https://apps.apple.com/us/search?term=StormCheckPro';
+app.get('/api/app-links', (req, res) => res.json({ ios: APP_STORE_URL }));
+
 app.get('/api/me', requireAuth, async (req, res) => {
   // Never send secrets back to the browser, even the user's own.
   const { passwordHash, resetToken, resetTokenExpires, totpSecret, totpPending, totpBackup, totpLastStep, tokenVersion, ...user } = req.user;
