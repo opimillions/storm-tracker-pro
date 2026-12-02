@@ -129,6 +129,8 @@ module.exports = function platformRoutes(app, { requireAuth, requireAdmin, requi
 
   // ── Meteorologist reviewed reports ─────────────────────────────────────────
   app.post('/api/reviews', requireAuth, async (req, res) => {
+    // Not offered right now: customer button removed. Set REVIEW_ORDERS_ENABLED=true to bring it back.
+    if (process.env.REVIEW_ORDERS_ENABLED !== 'true') return res.status(404).json({ error: 'Meteorologist reviews are not available.' });
     const { address, lat, lon, dateOfLoss, notes } = req.body || {};
     if (!address || !isDate(dateOfLoss)) return res.status(400).json({ error: 'Address and date of loss are required.' });
     const order = await reviewOps.create({
