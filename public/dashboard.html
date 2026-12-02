@@ -394,6 +394,7 @@ async function init() {
   if (params.get('subscribed')) {
     (function fire(n) { if (window.scpTrack) window.scpTrack('subscribe', { plan: params.get('plan') || user.tier }); else if (n < 20) setTimeout(function () { fire(n + 1); }, 250); })(0);
     showAlert('🎉 Subscription activated! You now have unlimited lookups.', 'success');
+    showAppDownload();
     history.replaceState({}, '', '/dashboard');
   }
 }
@@ -781,6 +782,20 @@ function showAlert(msg, type='info') {
   el.className = `alert alert-${type}`;
   el.innerHTML = msg;
   el.style.display = 'block';
+}
+// After checkout (in a browser): offer the iPhone app. Hidden inside the app itself.
+async function showAppDownload() {
+  if (/StormCheckProApp\//.test(navigator.userAgent)) return;
+  let url = 'https://apps.apple.com/us/search?term=StormCheckPro';
+  try { const r = await fetch('/api/app-links'); if (r.ok) url = (await r.json()).ios || url; } catch (e) {}
+  const box = document.createElement('div');
+  box.setAttribute('data-hide-in-app', '');
+  box.style.cssText = 'margin:12px 0;padding:16px 18px;border-radius:12px;background:#0b1628;color:#fff;display:flex;align-items:center;gap:14px;flex-wrap:wrap';
+  box.innerHTML = `<div style="font-size:2em">📱</div>
+    <div style="flex:1;min-width:200px"><div style="font-weight:800;font-size:1.05em">Get the StormCheck Pro iPhone app</div>
+    <div style="color:#cbd5e1;font-size:.9em;margin-top:2px">Sign in with this same email and password. We also emailed you the link.</div></div>
+    <a href="${url}" target="_blank" rel="noopener" style="background:#22D3EE;color:#071223;font-weight:800;padding:11px 18px;border-radius:9px;text-decoration:none">Download on the App Store</a>`;
+  document.getElementById('alertMsg').after(box);
 }
 function hideAlert() { document.getElementById('alertMsg').style.display='none'; }
 
