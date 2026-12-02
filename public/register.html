@@ -97,24 +97,50 @@
       const data = await res.json();
       if (data.success) {
         if (window.scpTrack) window.scpTrack('signup');
+        // Pay-now link: account is made, go straight to Stripe for the plan in the link.
+        if (payPlan) {
+          btn.innerHTML = '<span class="spinner"></span> Opening secure checkout...';
+          try {
+            const c = await fetch('/api/stripe/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tier: payPlan, interval: payBilling }) });
+            const cd = await c.json();
+            if (cd.url) { window.location = cd.url; return; }
+          } catch (e) { /* fall back to the plans page */ }
+          window.location = '/upgrade' + (payBilling === 'year' ? '?billing=year' : '');
+          return;
+        }
         setTimeout(function () { window.location = data.redirect; }, window.scpTrack ? 400 : 0);
         return;
       } else {
         errEl.textContent = data.error;
         errEl.style.display = 'block';
-        btn.innerHTML = 'Create Free Account';
+        btn.innerHTML = btnLabel;
         btn.disabled = false;
       }
     } catch (err) {
       errEl.textContent = 'Connection error. Please try again.';
       errEl.style.display = 'block';
-      btn.innerHTML = 'Create Free Account';
+      btn.innerHTML = btnLabel;
       btn.disabled = false;
     }
   });
 
   // Partner invite link (/join/CODE): free Partner account.
   const inviteCode = new URLSearchParams(location.search).get('invite');
+
+  // Pay-now referral link (/api/ref/CODE?plan=pro&billing=year): sign up, then straight to checkout.
+  // Never in the iPhone app (no payments there), never with a partner invite.
+  const PLANS = { starter: ['Starter', '$39/mo', '$390/yr'], pro: ['Pro', '$79/mo', '$790/yr'], team: ['Team', '$149/mo', '$1,490/yr'], enterprise: ['Enterprise', '$199/mo', '$1,990/yr'] };
+  const qs = new URLSearchParams(location.search);
+  const payPlan = !inviteCode && !document.documentElement.classList.contains('native-app') && PLANS[qs.get('plan')] ? qs.get('plan') : null;
+  const payBilling = qs.get('billing') === 'year' ? 'year' : 'month';
+  let btnLabel = 'Create Free Account';
+  if (payPlan) {
+    const [label, m, y] = PLANS[payPlan];
+    btnLabel = 'Continue to Payment →';
+    document.getElementById('regBtn').innerHTML = btnLabel;
+    document.getElementById('trialBadge').textContent = label + ' plan — ' + (payBilling === 'year' ? y + ' (2 months free)' : m);
+    document.getElementById('trialInfo').innerHTML = '✅ Unlimited hail history reports<br>✅ Create your account, then pay securely with Stripe<br>✅ Cancel anytime<br><a href="/register" style="font-size:0.9em">Just want 1 free report first? Start free instead</a>';
+  }
   if (inviteCode && inviteCode !== 'expired') {
     fetch('/api/invites/' + encodeURIComponent(inviteCode)).then(r => r.json()).then(d => {
       if (!d.valid) return;
