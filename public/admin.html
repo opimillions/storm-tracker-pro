@@ -74,7 +74,7 @@
     <div class="card" style="padding:0;overflow:hidden">
       <div style="overflow-x:auto">
         <table id="usersTable">
-          <thead><tr><th>Name</th><th>Email</th><th>Company</th><th>Tier</th><th>Status</th><th>Lookups</th><th>Joined</th><th>Actions</th></tr></thead>
+          <thead><tr><th>Name</th><th>Email</th><th>Company</th><th>Tier</th><th>Status</th><th>Reports</th><th>Joined</th><th>Actions</th></tr></thead>
           <tbody id="usersBody"></tbody>
         </table>
       </div>
@@ -392,7 +392,8 @@ function renderUsers() {
   const tbody = document.getElementById('usersBody');
   tbody.innerHTML = allUsers.map(u => {
     const id = String(u._id || u.id || '').replace(/[^A-Za-z0-9_-]/g, '');
-    const lookups = u.lookupsThisMonth ?? u.lookups_this_month ?? 0;
+    const monthly = u.lookupsThisMonth ?? u.lookups_this_month ?? 0;
+    const total = u.lookupsTotal ?? monthly;
     const limit = (u.lookupLimit !== undefined ? u.lookupLimit : u.lookup_limit) ?? 1;
     const status = u.subscriptionStatus || u.subscription_status || 'inactive';
     const created = u.createdAt || u.created_at || '';
@@ -406,7 +407,7 @@ function renderUsers() {
       <td style="font-size:0.85em">${escA(u.company||'-')}</td>
       <td><span class="badge badge-${escA(tier)}">${escA(tier.toUpperCase())}</span></td>
       <td><span class="badge badge-${status==='active'?'active':'inactive'}">${escA(status)}</span></td>
-      <td>${lookups}${limit===-1?'':'/'+limit}</td>
+      <td title="All-time reports (this month)"><strong>${total}</strong>${limit===-1?'':' of '+limit+' free'}<div style="font-size:0.78em;color:#64748b">${monthly} this month</div></td>
       <td style="font-size:0.82em">${dateStr}</td>
       <td>
         <select class="tier-select" onchange="changeTier('${id}', this.value)" ${isAdmin?'disabled':''}>
