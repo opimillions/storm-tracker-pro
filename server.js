@@ -815,14 +815,14 @@ function sendCsv(res, name, rows) {
 
 app.get('/api/admin/export/users.csv', requireAuth, requireAdmin, async (req, res) => {
   const users = (await userOps.getAll()).filter(u => u.role !== 'admin');
-  const rows = [['Name', 'Email', 'Company', 'Phone', 'Plan', 'Subscription Status', 'Lookups This Month', 'Joined', 'Last Login', 'Referred By', 'Source', 'Campaign', 'Ad / Content', 'Landing Page', 'Notes']];
+  const rows = [['Name', 'Email', 'Company', 'Phone', 'Plan', 'Subscription Status', 'Reports (All Time)', 'Reports This Month', 'Joined', 'Last Login', 'Referred By', 'Source', 'Campaign', 'Ad / Content', 'Landing Page', 'Notes']];
   for (const u of users) {
     let p = null;
     try { p = await profileOps.get(u._id); } catch { /* no profile */ }
     rows.push([
       u.name, u.email, (p && p.companyName) || u.company || '', (p && p.companyPhone) || '',
       (TIERS[u.tier] && TIERS[u.tier].label) || u.tier, u.subscriptionStatus || '',
-      u.lookupsThisMonth || 0, csvDate(u.createdAt), csvDate(u.lastLogin), u.referredBy || '',
+      u.lookupsTotal ?? u.lookupsThisMonth ?? 0, u.lookupsThisMonth || 0, csvDate(u.createdAt), csvDate(u.lastLogin), u.referredBy || '',
       [u.signupSource && u.signupSource.utm_source, u.signupSource && u.signupSource.utm_medium].filter(Boolean).join(' / '),
       (u.signupSource && u.signupSource.utm_campaign) || '', (u.signupSource && u.signupSource.utm_content) || '',
       (u.signupSource && u.signupSource.landing) || '', u.notes || '',

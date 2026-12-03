@@ -363,7 +363,11 @@ async function init() {
   if (lookupLimit === -1) {
     document.getElementById('lookupLimit').textContent = 'Unlimited lookups';
   } else {
-    document.getElementById('lookupLimit').innerHTML = `<span class="used">${lookupsUsed}</span> of ${lookupLimit} lookups used this month`;
+    const isFree = user.tier === 'trial';
+    const used = isFree ? (user.lookupsTotal ?? lookupsUsed) : lookupsUsed;
+    document.getElementById('lookupLimit').innerHTML = isFree
+      ? `<span class="used">${used}</span> of ${lookupLimit} free report${lookupLimit===1?'':'s'} used`
+      : `<span class="used">${used}</span> of ${lookupLimit} lookups used this month`;
   }
 
   // History

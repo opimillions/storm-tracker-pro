@@ -85,6 +85,7 @@ const userOps = {
       stripeSubscriptionId: null,
       subscriptionStatus: 'inactive',
       lookupsThisMonth: 0,
+      lookupsTotal: 0,
       lookupLimit: data.lookupLimit !== undefined ? data.lookupLimit : tierLookupLimit(data.tier),
       notes: data.notes || null,
       phone: data.phone ? String(data.phone).slice(0, 30) : null,
@@ -127,7 +128,7 @@ const userOps = {
   },
 
   async incrementLookups(id) {
-    return users.update({ _id: id }, { $inc: { lookupsThisMonth: 1 } });
+    return users.update({ _id: id }, { $inc: { lookupsThisMonth: 1, lookupsTotal: 1 } });
   },
 
   async resetMonthlyLookups() {
@@ -137,7 +138,9 @@ const userOps = {
   canLookup(user) {
     if (user.tier === 'suspended') return false;
     if (user.lookupLimit === -1) return true;
-    // No time-based trial expiry — only lookup limit applies
+    // Free accounts get their free report(s) once, ever: count every report they've
+    // run, not just this month's. Other limited accounts stay monthly.
+    if (user.tier === 'trial') return (user.lookupsTotal || 0) < user.lookupLimit;
     return user.lookupsThisMonth < user.lookupLimit;
   },
 
@@ -324,6 +327,18 @@ async function seedClientUsers() {
 }
 
 seedClientUsers().catch(console.error);
+
+// One-time: give accounts created before lookupsTotal existed their all-time report
+// count, from the saved lookup history (or this month's count if that's higher).
+async function backfillLookupTotals() {
+  const missing = await users.find({ lookupsTotal: { $exists: false } });
+  for (const u of missing) {
+    const saved = await lookups.count({ userId: u._id });
+    await users.update({ _id: u._id }, { $set: { lookupsTotal: Math.max(saved, u.lookupsThisMonth || 0) } });
+  }
+  if (missing.length) console.log(`Backfilled all-time report counts for ${missing.length} account(s)`);
+}
+backfillLookupTotals().catch(e => console.error('backfillLookupTotals:', e.message));
 
 // ── Company Profile Operations ──────────────────────────────────────────────────
 const profileOps = {
