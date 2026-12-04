@@ -153,6 +153,23 @@ function setBilling(b) {
     el.innerHTML = (billing === 'year' ? el.dataset.y : el.dataset.m) + '<span>' + (billing === 'year' ? '/yr' : '/mo') + '</span>';
   });
   document.querySelectorAll('.plan-save').forEach(function (el) { el.textContent = billing === 'year' ? el.dataset.save : ''; });
+  if (appliedPromo) showPromoMsg(appliedPromo);
+}
+
+// STORM50 (50% off the first 6 months) is monthly only; yearly already has 2 months free.
+const TRIAL_CODE = 'STORM50';
+function showPromoMsg(code) {
+  const msgEl = document.getElementById('promoMsg');
+  if (code === TRIAL_CODE && billing === 'year') {
+    msgEl.textContent = TRIAL_CODE + ' is for monthly plans. Yearly already includes 2 months free, so the two can\'t be combined. Switch to Monthly to use ' + TRIAL_CODE + '.';
+    msgEl.style.color = 'var(--red)';
+  } else {
+    msgEl.textContent = code === TRIAL_CODE
+      ? TRIAL_CODE + ' applied: 50% off your first 6 months on a monthly plan.'
+      : 'Promo code "' + code + '" applied! Your discount will be reflected at checkout.';
+    msgEl.style.color = '#166534';
+  }
+  msgEl.style.display = 'block';
 }
 if (new URLSearchParams(location.search).get('billing') === 'year') setBilling('year');
 
@@ -161,9 +178,7 @@ function applyPromo() {
   const msgEl = document.getElementById('promoMsg');
   if (!code) { msgEl.textContent = 'Please enter a promo code.'; msgEl.style.color = 'var(--red)'; msgEl.style.display = 'block'; return; }
   appliedPromo = code;
-  msgEl.textContent = 'Promo code "' + code + '" applied! Your discount will be reflected at checkout.';
-  msgEl.style.color = '#166534';
-  msgEl.style.display = 'block';
+  showPromoMsg(code);
 }
 
 async function checkout(tier) {
