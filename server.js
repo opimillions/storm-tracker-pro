@@ -912,6 +912,13 @@ app.post('/api/stripe/checkout', requireAuth, async (req, res) => {
   const priceId = billing.priceFor(tier || 'pro', interval);
   if (!priceId) return res.status(500).json({ error: `No Stripe price configured for ${tier || 'this plan'} (${interval === 'year' ? 'yearly' : 'monthly'}). Contact (817) 618-9884.` });
 
+  // The trial offer (STORM50: 50% off the first 6 months) is for monthly plans only.
+  // Yearly already includes 2 months free, so the two don't stack.
+  const trialCode = String(process.env.TRIAL_COUPON_CODE || 'STORM50').trim().toUpperCase();
+  if (interval === 'year' && promoCode && String(promoCode).trim().toUpperCase() === trialCode) {
+    return res.status(400).json({ error: `${trialCode} is for monthly plans. Yearly billing already includes 2 months free, so the two can't be combined. Switch to Monthly to use ${trialCode}.`, promo: true });
+  }
+
   let discount = null;
   if (promoCode) {
     discount = await billing.resolveDiscount(stripe, promoCode);
@@ -927,7 +934,8 @@ app.post('/api/stripe/checkout', requireAuth, async (req, res) => {
       success_url: `${process.env.BASE_URL}/dashboard?subscribed=1&plan=${encodeURIComponent(tier || 'pro')}&billing=${interval}`,
       cancel_url: `${process.env.BASE_URL}/upgrade`,
       metadata: { userId: req.user._id, tier: tier || 'pro', interval },
-      ...(discount ? { discounts: [discount] } : { allow_promotion_codes: true }),
+      // Yearly checkouts don't get Stripe's own code box, so the trial code can't be slipped in there.
+      ...(discount ? { discounts: [discount] } : interval === 'month' ? { allow_promotion_codes: true } : {}),
     });
     res.json({ url: session.url });
   } catch (err) {

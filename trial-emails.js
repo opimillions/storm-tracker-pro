@@ -1,6 +1,6 @@
 /**
  * Trial Conversion Email Sequence — StormCheck Pro
- * Day 7: 50% off first month offer (only when PROMO_OFFERS=on)
+ * Day 7: 50% off the first 6 months (monthly plans) (only when PROMO_OFFERS=on)
  * Day 14: gentle nudge to use free lookup
  */
 module.exports = function(cron, userOps, env) {
@@ -25,7 +25,7 @@ module.exports = function(cron, userOps, env) {
             await t.sendMail({
               from,
               to: user.email,
-              subject: 'Your exclusive offer: 50% off StormCheck Pro',
+              subject: 'Your exclusive offer: 50% off StormCheck Pro for 6 months',
               html: `
                 <div style="font-family:Arial,sans-serif;max-width:600px">
                   <div style="background:#c0392b;color:white;padding:20px;border-radius:8px 8px 0 0">
@@ -34,10 +34,10 @@ module.exports = function(cron, userOps, env) {
                   <div style="padding:24px;border:1px solid #ddd;border-top:none">
                     <p>Hi ${user.name || 'there'},</p>
                     <p>You signed up for StormCheck Pro a week ago. Storm season is in full swing — and our subscribers are getting alerts and generating lead lists every time hail hits.</p>
-                    <p>As a thank-you for trying the platform, we're offering you <strong>50% off your first month</strong> when you upgrade today.</p>
+                    <p>As a thank-you for trying the platform, we're offering you <strong>50% off your first 6 months</strong> when you upgrade to a monthly plan today.</p>
                     <div style="background:#f8f9fa;border-radius:8px;padding:16px;margin:20px 0;text-align:center">
                       <div style="font-size:1.6em;font-weight:900;color:#1a1a2e">Use code: <span style="color:#c0392b">${coupon}</span></div>
-                      <div style="font-size:0.85em;color:#888;margin-top:4px">50% off your first month · Offer expires in 48 hours</div>
+                      <div style="font-size:0.85em;color:#888;margin-top:4px">50% off your first 6 months · Monthly plans · Offer expires in 48 hours</div>
                     </div>
                     <p><strong>What you get with StormCheck Pro:</strong></p>
                     <ul>

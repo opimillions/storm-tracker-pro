@@ -23,7 +23,7 @@ module.exports = function(app, { requireAuth, requireAdmin, userOps }) {
             <p>DFW has had significant hail activity this spring. Our subscribers are getting real-time alerts and generating lead lists within hours of each storm hitting.</p>
             <div style="background:#f8f9fa;border-radius:8px;padding:16px;margin:20px 0;text-align:center">
               <div style="font-size:1.6em;font-weight:900;color:#1a1a2e">Use code: <span style="color:#c0392b">${coupon}</span></div>
-              <div style="font-size:0.85em;color:#888;margin-top:4px">50% off for 6 months · Limited time</div>
+              <div style="font-size:0.85em;color:#888;margin-top:4px">50% off for 6 months · Monthly plans · Limited time</div>
             </div>
             <p style="text-align:center;margin-top:24px">
               <a href="${base}/upgrade" style="background:#c0392b;color:white;padding:14px 28px;border-radius:7px;text-decoration:none;font-weight:700;font-size:1.05em">Claim 50% Off Now →</a>
