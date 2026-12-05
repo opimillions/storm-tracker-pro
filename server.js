@@ -137,6 +137,7 @@ if (process.env.NODE_ENV === 'production') {
 // Plans are sold on the website only (Apple rule 3.1.3), so inside the app the
 // marketing home page goes to sign-in, /upgrade shows a plain plan note with
 // no prices or purchase links, and Stripe checkout is refused.
+const signupAlerts = require('./lib/signup-alerts');
 const inIosApp = req => /StormCheckProApp\//.test(req.get('user-agent') || '');
 app.use((req, res, next) => {
   if (!inIosApp(req)) return next();
@@ -182,6 +183,7 @@ app.post('/api/auth/login', async (req, res) => {
     }
     // A failed bookkeeping write (e.g. a full disk) must not block sign-in.
     try { await userOps.updateLastLogin(user._id); } catch (e) { console.error('updateLastLogin failed:', e.message); }
+    signupAlerts.appSignIn(userOps, user, inIosApp(req));
     // Track affiliate referral if ref cookie set
     const refCode = (req.cookies && req.cookies.ref) ? req.cookies.ref : null;
     if (refCode && user) {
@@ -237,6 +239,8 @@ app.post('/api/auth/register', async (req, res) => {
     const utm = require('./tracking-routes').readUtm(req);
     if (utm) { const nu = await userOps.findByEmail(email); if (nu) await userOps.update(nu._id, { signupSource: utm }); }
     const user = await userOps.findByEmail(email);
+    signupAlerts.newSignup(user, inIosApp(req));
+    if (inIosApp(req) && user) await userOps.update(user._id, { firstAppSignInAt: new Date().toISOString() }).catch(() => {});
     // Track affiliate referral if ref cookie set
     const refCode = (req.cookies && req.cookies.ref) ? req.cookies.ref : null;
     if (refCode && user) {
