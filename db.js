@@ -563,7 +563,7 @@ const watchlistOps = {
 const alertSettingsOps = {
   async get(userId) {
     const s = await alertSettings.findOne({ userId });
-    return s || { userId, minHailSize: 1.0, alertHail: true, alertWind: true, alertTornado: true, alertEmail: true, regions: [] };
+    return s || { userId, minHailSize: 1.0, alertHail: true, alertWind: true, alertTornado: true, alertEmail: true, alertOutlook: true, outlookMinRisk: 'SLGT', regions: [] };
   },
   async save(userId, data) {
     const existing = await alertSettings.findOne({ userId });

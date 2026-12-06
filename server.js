@@ -495,7 +495,7 @@ app.get('/api/config/maps', (req, res) => {
   res.json({ embedKey: /^[A-Za-z0-9_-]{20,60}$/.test(k) ? k : null });
 });
 app.get('/alert-settings', requireAuth, (req, res) => res.sendFile(path.join(__dirname, 'public', 'alert-settings.html')));
-app.get('/api/alert-settings', requireAuth, async (req, res) => { const settings = await alertSettingsOps.get(req.user._id); res.json({ settings }); });
+app.get('/api/alert-settings', requireAuth, async (req, res) => { const settings = await alertSettingsOps.get(req.user._id); res.json({ settings, predictive: !!tierFeatures(req.user.tier).predictive }); });
 app.post('/api/alert-settings', requireAuth, async (req, res) => {
   const b = req.body || {};
   const num = (v, lo, hi, d) => { const n = parseFloat(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
@@ -507,6 +507,8 @@ app.post('/api/alert-settings', requireAuth, async (req, res) => {
     minSevProb: Math.round(num(b.minSevProb, 0, 100, 0)),
     alertHail: b.alertHail !== false, alertWind: b.alertWind !== false,
     alertTornado: b.alertTornado !== false, alertEmail: b.alertEmail !== false,
+    alertOutlook: b.alertOutlook !== false,
+    outlookMinRisk: ['MRGL', 'SLGT', 'ENH', 'MDT'].includes(b.outlookMinRisk) ? b.outlookMinRisk : 'SLGT',
     regions,
   });
   res.json({ success: true });
