@@ -45,9 +45,9 @@ module.exports = function platformRoutes(app, { requireAuth, requireAdmin, requi
       cells,
       maxIn: cells.reduce((m, c) => Math.max(m, c[2]), 0),
       reports: {
-        hail: reports.hail.filter(inBox).map(r => ({ lat: r.lat, lon: r.lon, size: r.mag, loc: r.loc, state: r.state, n: r.n })),
-        wind: reports.wind.filter(inBox).map(r => ({ lat: r.lat, lon: r.lon, mph: r.mag ? Math.round(r.mag * 1.151) : null, loc: r.loc, state: r.state })),
-        tornado: reports.tornado.filter(inBox).map(r => ({ lat: r.lat, lon: r.lon, ef: r.ef, loc: r.loc, state: r.state })),
+        hail: reports.hail.filter(inBox).map(r => ({ lat: r.lat, lon: r.lon, size: r.mag, loc: r.loc, state: r.state, n: r.n, hhmm: r.hhmm })),
+        wind: reports.wind.filter(inBox).map(r => ({ lat: r.lat, lon: r.lon, mph: r.mag ? Math.round(r.mag * 1.151) : null, loc: r.loc, state: r.state, hhmm: r.hhmm })),
+        tornado: reports.tornado.filter(inBox).map(r => ({ lat: r.lat, lon: r.lon, ef: r.ef, loc: r.loc, state: r.state, hhmm: r.hhmm })),
       },
     });
   });
