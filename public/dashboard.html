@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-title" content="StormCheck Pro">
   <link rel="manifest" href="/manifest.json">
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
-  <title>Dashboard — StormCheck Pro</title>
+  <title>Dashboard | StormCheck Pro</title>
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/lib/leaflet.min.css"/>
   <script src="/lib/leaflet.min.js"></script>
@@ -145,7 +145,7 @@
   <!-- Upgrade banner (shown for trial/no sub) -->
   <div class="upgrade-banner" id="upgradeBanner" style="display:none">
     <div>
-      <h3>Upgrade to StormCheck Pro — starting at $39/month</h3>
+      <h3>Upgrade to StormCheck Pro, from $39/month</h3>
       <p style="font-size:0.88em;opacity:0.8">Unlimited reports · Radar hail swaths · Lead lists · Portfolio monitoring</p>
     </div>
     <a href="/upgrade" class="btn btn-primary">Upgrade Now</a>
@@ -157,7 +157,7 @@
     <div id="activeAlertsSection"></div>
     <div class="brief-grid" id="briefGrid"></div>
     <div class="recent-lookups-mini" id="recentLookupsMini" style="display:none">
-      <h4>Recent Lookups &mdash; click to re-run</h4>
+      <h4>Recent lookups (click one to run it again)</h4>
       <div id="recentLookupsList"></div>
     </div>
   </div>
@@ -565,7 +565,7 @@ function renderResults(data) {
     dates.map(d => `<option value="${d}">${fmtDate(d)}</option>`).join('');
 
   // Populate events table
-  document.getElementById('eventsTitle').textContent = `Storm History — ${events.length} Reports Found`;
+  document.getElementById('eventsTitle').textContent = `Storm history: ${events.length} reports found`;
   if (data.stormDates) buildStormDateTable(data.stormDates); else buildSummaryTable(events);
   const tbody = document.getElementById('eventsBody');
   tbody.innerHTML = events.length === 0
@@ -648,7 +648,7 @@ function setTableView(view) {
   document.getElementById('summaryTableWrap').style.display = isSummary ? 'block' : 'none';
   document.getElementById('detailTableWrap').style.display = isSummary ? 'none' : 'block';
   document.getElementById('tableViewHint').textContent = isSummary
-    ? 'Showing hail impact by date — at property, 1 mi, 3 mi, 10 mi radius'
+    ? 'Hail impact by date at the property and within 1, 3 and 10 miles'
     : 'Click any row to filter the map to that storm date';
   document.getElementById('btnSummaryView').style.background = isSummary ? '#1a4faa' : 'transparent';
   document.getElementById('btnSummaryView').style.color = isSummary ? 'white' : '#1a4faa';
@@ -1136,7 +1136,7 @@ window.applyFilters = function() {
   if (titleEl) {
     const rl = activeRadius === 30 ? '30 mi' : activeRadius + ' mi';
     const dl = activeDateFilter !== 'all' ? (' on ' + fmtDate(activeDateFilter)) : '';
-    titleEl.textContent = 'Hail Event History — ' + tableVisible + ' Events within ' + rl + dl;
+    titleEl.textContent = 'Hail event history: ' + tableVisible + ' events within ' + rl + dl;
   }
 };
 

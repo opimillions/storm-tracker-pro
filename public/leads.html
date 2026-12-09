@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#071223">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="/manifest.json">
-  <title>Post-Storm Lead Lists — StormCheck Pro</title>
+  <title>Post-Storm Lead Lists | StormCheck Pro</title>
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/lib/leaflet.min.css"/>
   <script src="/lib/leaflet.min.js"></script>
@@ -112,7 +112,7 @@ async function loadDates() {
   const j = await r.json();
   const days = (j.days || []);
   if (keep && !days.some(d => d.date === keep)) days.unshift({ date: keep, maxIn: 0 });
-  sel.innerHTML = days.length ? days.map(d => `<option value="${d.date}">${fmtDate(d.date)}${d.maxIn ? ` — up to ${d.maxIn.toFixed(2)}"` : ''}</option>`).join('') : '<option value="">No hail days in this view yet</option>';
+  sel.innerHTML = days.length ? days.map(d => `<option value="${d.date}">${fmtDate(d.date)}${d.maxIn ? `: up to ${d.maxIn.toFixed(2)}"` : ''}</option>`).join('') : '<option value="">No hail days in this view yet</option>';
   if (keep) sel.value = keep;
 }
 

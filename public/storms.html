@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/icons/icon-192.png" type="image/png">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Recent Storm Activity — StormCheck Pro</title>
+  <title>Recent Storm Activity | StormCheck Pro</title>
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -54,7 +54,7 @@
 
   <div class="storm-header">
     <h1>⚡ Recent Storm Activity</h1>
-    <p>Significant hail, tornado, and wind events in your service areas — last 14 days. Tap any storm to see it on the Hail Map.</p>
+    <p>Significant hail, tornado and wind events in your service areas over the last 14 days. Tap any storm to see it on the Hail Map.</p>
   </div>
 
   <!-- Tabs -->
@@ -386,7 +386,7 @@ function renderStateIndicator(user, features) {
   if (max === -1) {
     // Unlimited tier
     txt.textContent = `🗺️ Monitoring ${have || 0} state${have === 1 ? '' : 's'}`;
-    sub.textContent = have ? `(${statesPreview})` : '— pick states to start tracking storms';
+    sub.textContent = have ? `(${statesPreview})` : '(pick states to start tracking storms)';
     action.textContent = have ? 'Edit →' : '+ Pick states →';
   } else {
     txt.textContent = `🗺️ ${have} of ${maxLabel} state${maxLabel === 1 ? '' : 's'} selected`;
