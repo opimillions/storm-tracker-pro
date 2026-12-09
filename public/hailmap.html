@@ -262,17 +262,22 @@ async function showSpot(latlng) {
     : `<div style="color:#5b6a80">Pick a storm day on the left to see the hail size here.</div>`;
   const popup = L.popup({ maxWidth: 300 }).setLatLng(latlng)
     .setContent(`<div class="spot"><div class="addr" id="spotAddr">Finding address…</div>${body}<div id="spotLink"></div></div>`).openOn(map);
-  let address = null;
+  let address = null, exact = false;
   try {
     const r = await fetch(`/api/reverse-geocode?lat=${lat.toFixed(6)}&lon=${lng.toFixed(6)}`);
     const j = await r.json();
     address = r.ok ? j.address : null;
+    exact = !!(r.ok && j.exact);
     if (!r.ok && popup.isOpen()) document.getElementById('spotAddr').textContent = j.error || 'No address found here';
   } catch { if (popup.isOpen()) document.getElementById('spotAddr').textContent = 'No address found here'; }
   if (!popup.isOpen()) return;
-  if (address) document.getElementById('spotAddr').textContent = address;
-  const q = address && !/^NEAR /.test(address) ? address : `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
-  document.getElementById('spotLink').innerHTML = `<a class="btn-sm" href="/dashboard?address=${encodeURIComponent(q)}">Full hail history here →</a>`;
+  // Rural spots often come back as just a county or a nearby town: say so, and show the coordinates.
+  const coords = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+  const label = !address ? coords : (exact ? address : `${coords} (near ${address.replace(/^NEAR /, '').replace(/\s*\([^)]*\)$/, '')})`);
+  if (address) document.getElementById('spotAddr').textContent = exact ? address : `Near ${address.replace(/^NEAR /, '').replace(/\s*\([^)]*\)$/, '')}`;
+  // Always send the exact spot held, so Lookup reports this point, not the middle of a county or town.
+  const href = `/dashboard?address=${encodeURIComponent(label)}&lat=${lat.toFixed(6)}&lon=${lng.toFixed(6)}`;
+  document.getElementById('spotLink').innerHTML = `<a class="btn-sm" href="${href}">Full hail history here →</a>`;
 }
 
 function toggleReports() { if (document.getElementById('showReports').checked) reportsLayer.addTo(map); else map.removeLayer(reportsLayer); }
