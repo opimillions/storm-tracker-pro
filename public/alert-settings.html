@@ -98,6 +98,18 @@
       <div><div class="toggle-label">🌪️ Tornado Alerts</div><div class="toggle-sub">Receive alerts for all tornado touchdowns</div></div>
       <input type="checkbox" id="alertTornado" checked>
     </div>
+    <div class="toggle-row" style="flex-wrap:wrap">
+      <div style="flex:1;min-width:0"><div class="toggle-label">⛈️ Severe Weather Outlook</div><div class="toggle-sub">Morning heads-up when your properties or territories are in a Storm Prediction Center risk area for today or tomorrow, with the hail chance.</div>
+        <div id="outlookPlanNote" class="toggle-sub" style="display:none;color:#b45309;margin-top:4px">Included with Team and Enterprise plans.<span data-hide-in-app> <a href="/upgrade">See plans</a></span></div>
+        <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:0.88em">Alert me at
+          <select id="outlookMinRisk" style="max-width:240px">
+            <option value="MRGL">Marginal risk (1 of 5) or higher</option>
+            <option value="SLGT" selected>Slight risk (2 of 5) or higher</option>
+            <option value="ENH">Enhanced risk (3 of 5) or higher</option>
+            <option value="MDT">Moderate risk (4 of 5) or higher</option>
+          </select></label></div>
+      <input type="checkbox" id="alertOutlook" checked>
+    </div>
     <div class="toggle-row">
       <div><div class="toggle-label">🔔 Email Notifications</div><div class="toggle-sub">Send alert emails to your account email address</div></div>
       <input type="checkbox" id="alertEmail" checked>
@@ -107,7 +119,7 @@
   <!-- Phone alerts -->
   <div class="card" style="margin-bottom:20px" id="phoneCard">
     <div style="font-weight:700;color:var(--navy);font-size:1.1em;margin-bottom:4px">Phone Alerts</div>
-    <div style="color:var(--muted);font-size:0.88em;margin-bottom:12px">Get a notification on this phone or computer when hail hits your portfolio or territories (and NWS warnings on Team plans). Uses the same sizes and territories as above.</div>
+    <div style="color:var(--muted);font-size:0.88em;margin-bottom:12px">Get a notification on this phone or computer when hail hits your portfolio or territories (and NWS warnings and severe weather outlooks on Team plans). Uses the same sizes and territories as above.</div>
     <div id="phoneMsg" class="alert" style="display:none;margin-bottom:10px"></div>
     <div id="phoneBody" style="font-size:0.92em">Checking this device…</div>
   </div>
@@ -129,7 +141,8 @@ async function loadSettings() {
   try {
     const res = await fetch('/api/alert-settings');
     if (!res.ok) return;
-    const { settings } = await res.json();
+    const { settings, predictive } = await res.json();
+    if (predictive === false) document.getElementById('outlookPlanNote').style.display = 'block';
     if (settings) {
       document.getElementById('hailSizeGround').value = String(settings.minHailSize || '1.25');
       if (document.getElementById('hailSizeGround').selectedIndex < 0) document.getElementById('hailSizeGround').value = '1.0';
@@ -138,6 +151,8 @@ async function loadSettings() {
       document.getElementById('alertWind').checked = settings.alertWind !== false;
       document.getElementById('alertTornado').checked = settings.alertTornado !== false;
       document.getElementById('alertEmail').checked = settings.alertEmail !== false;
+      document.getElementById('alertOutlook').checked = settings.alertOutlook !== false;
+      document.getElementById('outlookMinRisk').value = settings.outlookMinRisk || 'SLGT';
       savedRegions = settings.regions || [];
       renderRegions();
     }
@@ -198,6 +213,8 @@ async function saveSettings() {
         alertWind: document.getElementById('alertWind').checked,
         alertTornado: document.getElementById('alertTornado').checked,
         alertEmail: document.getElementById('alertEmail').checked,
+        alertOutlook: document.getElementById('alertOutlook').checked,
+        outlookMinRisk: document.getElementById('outlookMinRisk').value,
         regions: savedRegions
       })
     });
