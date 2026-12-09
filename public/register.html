@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#071223"><link rel="apple-touch-icon" href="/icons/icon-192.png">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Register — StormCheck Pro</title>
+  <title>Register | StormCheck Pro</title>
   <link rel="stylesheet" href="/style.css">
   <style>
     body { background: var(--navy); display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; }
@@ -31,7 +31,7 @@
 
   <div class="register-card">
     <h2>Create Your Account</h2>
-    <span class="trial-badge" id="trialBadge">1 Free Hail Report — No Credit Card</span>
+    <span class="trial-badge" id="trialBadge">1 Free Hail Report · No Credit Card</span>
 
     <div class="trial-info" id="partnerInfo" style="display:none"></div>
     <div class="trial-info" id="trialInfo">
@@ -141,14 +141,14 @@
   if (choosePlan) {
     btnLabel = 'Continue to Plans →';
     document.getElementById('regBtn').innerHTML = btnLabel;
-    document.getElementById('trialBadge').textContent = 'Plans from $39/mo — Cancel anytime';
+    document.getElementById('trialBadge').textContent = 'Plans from $39/mo · Cancel anytime';
     document.getElementById('trialInfo').innerHTML = '✅ Unlimited hail history reports<br>✅ Create your account, then pick the plan that fits<br>✅ Pay securely with Stripe, cancel anytime<br><a href="/register" style="font-size:0.9em">Just want 1 free report first? Start free instead</a>';
   }
   if (payPlan) {
     const [label, m, y] = PLANS[payPlan];
     btnLabel = 'Continue to Payment →';
     document.getElementById('regBtn').innerHTML = btnLabel;
-    document.getElementById('trialBadge').textContent = label + ' plan — ' + (payBilling === 'year' ? y + ' (2 months free)' : m);
+    document.getElementById('trialBadge').textContent = label + ' plan: ' + (payBilling === 'year' ? y + ' (2 months free)' : m);
     document.getElementById('trialInfo').innerHTML = '✅ Unlimited hail history reports<br>✅ Create your account, then pay securely with Stripe<br>✅ Cancel anytime<br><a href="/register" style="font-size:0.9em">Just want 1 free report first? Start free instead</a>';
   }
   if (inviteCode && inviteCode !== 'expired') {
