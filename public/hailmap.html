@@ -22,7 +22,15 @@
     .panel-foot .panel-sec:last-child { border-bottom: 0; }
     .panel-sec { padding: 14px 16px; border-bottom: 1px solid var(--border); }
     .panel h2 { font-size: 1em; color: var(--navy); margin-bottom: 8px; }
-    #map { flex: 1 1 400px; min-height: 420px; }
+    #map { flex: 1 1 400px; min-height: 420px; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+    .spot { font-size: 13.5px; line-height: 1.45; min-width: 240px; }
+    .spot .addr { font-weight: 800; color: #071223; margin-bottom: 6px; }
+    .spot .row { display: flex; justify-content: space-between; gap: 12px; }
+    .spot .row span:first-child { color: #5b6a80; }
+    .spot .row b { flex-shrink: 0; white-space: nowrap; }
+    .spot .big { font-size: 1.25em; font-weight: 800; }
+    .spot a.btn-sm { display: inline-block; margin-top: 8px; padding: 6px 10px; border-radius: 8px; background: #22D3EE; color: #071223; font-weight: 700; text-decoration: none; }
+    .hold-hint { font-size: 0.8em; color: var(--muted, #5b6a80); margin-top: 6px; }
     .days { overflow-y: auto; flex: 1 1 auto; min-height: 60px; }
     .day { display: flex; justify-content: space-between; align-items: center; width: 100%; text-align: left; padding: 11px 16px; border: 0; border-bottom: 1px solid #f1f5f9; background: white; cursor: pointer; font-size: 0.92em; min-height: 44px; }
     .day:hover { background: #f8fafc; }
@@ -89,6 +97,7 @@
     <div class="panel-sec">
       <div class="legend" id="legend"></div>
       <div class="muted" style="margin-top:6px">Radar-estimated max hail size (NOAA MRMS), 12Z–12Z.</div>
+      <div class="hold-hint">👆 Press and hold any spot on the map (right-click on a computer) for its address, storm date and hail size.</div>
     </div>
     </div>
   </aside>
@@ -98,8 +107,21 @@
 <script>
 const params = new URLSearchParams(location.search);
 let map, swath, reportsLayer = L.layerGroup(), currentDate = params.get('date'), frames = null, frameIdx = 0, playTimer = null;
+let lastSwath = null; // { date, cellMap, reports } for press-and-hold details
 
 function fmtDate(iso) { const [y,m,d] = iso.split('-'); return new Date(Date.UTC(+y, m-1, +d, 12)).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }); }
+// MM-DD-YYYY
+function mdY(iso) { const [y, m, d] = String(iso).split('-'); return `${m}-${d}-${y}`; }
+// Storm-day reports run 12Z to 12Z: times before 1200 UTC are on the next calendar day.
+// Returns the local date and time where the user is, e.g. "12-08-2026 · 3:42 PM CST".
+function reportWhen(date, hhmm) {
+  const t = String(hhmm || '').padStart(4, '0');
+  if (!date || !/^\d{4}$/.test(t)) return date ? mdY(date) : '';
+  const [y, m, d] = date.split('-').map(Number);
+  const utc = new Date(Date.UTC(y, m - 1, d + (+t.slice(0, 2) < 12 ? 1 : 0), +t.slice(0, 2), +t.slice(2)));
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { month: '2-digit', day: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).formatToParts(utc).map(x => [x.type, x.value]));
+  return `${p.month}-${p.day}-${p.year} · ${p.hour}:${p.minute} ${p.dayPeriod} ${p.timeZoneName}`;
+}
 function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function viewBox(maxDeg) {
   const b = map.getBounds(), c = map.getCenter();
@@ -117,6 +139,7 @@ async function init() {
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 17 }).addTo(map);
   swath = new L.SwathLayer([], { opacity: 0.7 }).addTo(map);
   reportsLayer.addTo(map);
+  enableHoldForDetails();
   renderHailLegend(document.getElementById('legend'));
   const lat = parseFloat(params.get('lat')), lon = parseFloat(params.get('lon'));
   // Opened from a storm card on the Storms page: frame that storm's reports
@@ -172,13 +195,84 @@ async function loadSwath(date, fit) {
   const j = await r.json();
   if (!r.ok) { document.getElementById('dayStat').textContent = j.error; return; }
   swath.setCells(j.cells);
+  lastSwath = { date, cellMap: new Map(j.cells.map(c => [c[0] + ':' + c[1], c[2]])), reports: j.reports };
   const rep = j.reports;
   document.getElementById('dayStat').innerHTML = `Largest in view: <strong>${j.maxIn.toFixed(2)}"</strong> · ${rep.hail.length} hail, ${rep.wind.length} wind, ${rep.tornado.length} tornado reports`;
   reportsLayer.clearLayers();
-  rep.hail.forEach(h => L.circleMarker([h.lat, h.lon], { radius: 4, color: '#071223', weight: 1, fillColor: '#ffffff', fillOpacity: 1 }).bindPopup(`<b>${(h.size || 0).toFixed(2)}" hail</b><br>${esc(h.loc)}, ${esc(h.state)}<br><small>${esc(h.n || '')}</small>`).addTo(reportsLayer));
-  rep.wind.forEach(w => L.circleMarker([w.lat, w.lon], { radius: 4, color: '#0E7490', weight: 1, fillColor: '#93c5fd', fillOpacity: 1 }).bindPopup(`<b>Wind ${w.mph || ''} mph</b><br>${esc(w.loc)}, ${esc(w.state)}`).addTo(reportsLayer));
-  rep.tornado.forEach(t => L.circleMarker([t.lat, t.lon], { radius: 6, color: '#581c87', weight: 2, fillColor: '#c084fc', fillOpacity: 1 }).bindPopup(`<b>Tornado ${esc(t.ef || '')}</b><br>${esc(t.loc)}, ${esc(t.state)}`).addTo(reportsLayer));
+  rep.hail.forEach(h => L.circleMarker([h.lat, h.lon], { radius: 4, color: '#071223', weight: 1, fillColor: '#ffffff', fillOpacity: 1 }).bindPopup(`<b>${(h.size || 0).toFixed(2)}" hail</b><br>📅 <b>${esc(reportWhen(date, h.hhmm))}</b><br>${esc(h.loc)}, ${esc(h.state)}<br><small>${esc(h.n || '')}</small>`).addTo(reportsLayer));
+  rep.wind.forEach(w => L.circleMarker([w.lat, w.lon], { radius: 4, color: '#0E7490', weight: 1, fillColor: '#93c5fd', fillOpacity: 1 }).bindPopup(`<b>Wind ${w.mph || ''} mph</b><br>📅 <b>${esc(reportWhen(date, w.hhmm))}</b><br>${esc(w.loc)}, ${esc(w.state)}`).addTo(reportsLayer));
+  rep.tornado.forEach(t => L.circleMarker([t.lat, t.lon], { radius: 6, color: '#581c87', weight: 2, fillColor: '#c084fc', fillOpacity: 1 }).bindPopup(`<b>Tornado ${esc(t.ef || '')}</b><br>📅 <b>${esc(reportWhen(date, t.hhmm))}</b><br>${esc(t.loc)}, ${esc(t.state)}`).addTo(reportsLayer));
   if (fit && j.cells.length) { const b = cellsBounds(j.cells.filter(c => c[2] >= 1).length ? j.cells.filter(c => c[2] >= 1) : j.cells); if (b) map.fitBounds(b, { maxZoom: 10, padding: [20, 20] }); }
+}
+
+// ── Press and hold (or right-click) a spot: address, storm date, hail size there ──
+function enableHoldForDetails() {
+  const el = map.getContainer();
+  let timer = null, start = null;
+  const cancel = () => { clearTimeout(timer); timer = null; };
+  el.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1) return cancel();
+    const t = e.touches[0]; start = [t.clientX, t.clientY];
+    cancel();
+    timer = setTimeout(() => {
+      timer = null;
+      const r = el.getBoundingClientRect();
+      if (navigator.vibrate) navigator.vibrate(15);
+      showSpot(map.containerPointToLatLng([start[0] - r.left, start[1] - r.top]));
+    }, 550);
+  }, { passive: true });
+  el.addEventListener('touchmove', e => { const t = e.touches[0]; if (start && Math.hypot(t.clientX - start[0], t.clientY - start[1]) > 10) cancel(); }, { passive: true });
+  el.addEventListener('touchend', cancel); el.addEventListener('touchcancel', cancel);
+  map.on('zoomstart movestart', cancel);
+  // Desktop: right-click. Phones send this too after a hold, so ignore it there.
+  map.on('contextmenu', e => { if (!('ontouchstart' in window)) showSpot(e.latlng); });
+}
+
+const DEG_MI = 69.17;
+function hailAtSpot(lat, lon) {
+  if (!lastSwath) return null;
+  const latC = Math.floor(lat * 100), lonC = Math.floor(lon * 100);
+  const here = lastSwath.cellMap.get(latC + ':' + lonC) || 0;
+  // Largest within about a mile (cells are ~0.7 mi): radar positions can be off by a cell or two.
+  let near = here;
+  for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) {
+    const v = lastSwath.cellMap.get((latC + a) + ':' + (lonC + b));
+    if (v && v > near) {
+      const dy = a * 0.01 * DEG_MI, dx = b * 0.01 * DEG_MI * Math.cos(lat * Math.PI / 180);
+      if (Math.hypot(dx, dy) <= 1.2) near = v;
+    }
+  }
+  let report = null;
+  for (const h of lastSwath.reports.hail || []) {
+    const d = Math.hypot((h.lat - lat) * DEG_MI, (h.lon - lon) * DEG_MI * Math.cos(lat * Math.PI / 180));
+    if (d <= 3 && (!report || d < report.mi)) report = { ...h, mi: d };
+  }
+  return { here, near, report };
+}
+
+async function showSpot(latlng) {
+  const { lat, lng } = latlng;
+  const h = currentDate && lastSwath && lastSwath.date === currentDate ? hailAtSpot(lat, lng) : null;
+  const size = v => v ? `${v.toFixed(2)}"` : 'None';
+  const body = h ? `
+      <div class="row"><span>Storm date</span><b>${esc(mdY(currentDate))}</b></div>
+      <div class="row"><span>Radar hail at this spot</span><b class="big" style="color:${h.here ? hailColor(h.here) : 'inherit'}">${size(h.here)}</b></div>
+      ${h.near > h.here ? `<div class="row"><span>Largest within 1 mile</span><b>${size(h.near)}</b></div>` : ''}
+      ${h.report ? `<div class="row"><span>Ground report${h.report.mi < 0.1 ? '' : ' (' + h.report.mi.toFixed(1) + ' mi)'}</span><b>${(h.report.size || 0).toFixed(2)}"</b></div><div style="color:#5b6a80;font-size:0.9em;text-align:right">${esc(reportWhen(currentDate, h.report.hhmm))}</div>` : ''}`
+    : `<div style="color:#5b6a80">Pick a storm day on the left to see the hail size here.</div>`;
+  const popup = L.popup({ maxWidth: 300 }).setLatLng(latlng)
+    .setContent(`<div class="spot"><div class="addr" id="spotAddr">Finding address…</div>${body}<div id="spotLink"></div></div>`).openOn(map);
+  let address = null;
+  try {
+    const r = await fetch(`/api/reverse-geocode?lat=${lat.toFixed(6)}&lon=${lng.toFixed(6)}`);
+    const j = await r.json();
+    address = r.ok ? j.address : null;
+    if (!r.ok && popup.isOpen()) document.getElementById('spotAddr').textContent = j.error || 'No address found here';
+  } catch { if (popup.isOpen()) document.getElementById('spotAddr').textContent = 'No address found here'; }
+  if (!popup.isOpen()) return;
+  if (address) document.getElementById('spotAddr').textContent = address;
+  const q = address && !/^NEAR /.test(address) ? address : `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+  document.getElementById('spotLink').innerHTML = `<a class="btn-sm" href="/dashboard?address=${encodeURIComponent(q)}">Full hail history here →</a>`;
 }
 
 function toggleReports() { if (document.getElementById('showReports').checked) reportsLayer.addTo(map); else map.removeLayer(reportsLayer); }
