@@ -354,7 +354,25 @@ async function init() {
 
   // Show upgrade banner for trial/inactive
   if (user.tier === 'trial' || user.subscription_status === 'inactive') {
-    document.getElementById('upgradeBanner').style.display = 'flex';
+    const banner = document.getElementById('upgradeBanner');
+    banner.style.display = 'flex';
+    // Signed up but never finished checkout: offer the 10-day trial.
+    if (user.tier === 'trial' && user.lookupLimit === 0 && !user.trialStartedAt) {
+      banner.querySelector('h3').textContent = 'Start your 10-day free trial of StormCheck Pro';
+      banner.querySelector('p').textContent = 'Unlimited reports, hail swaths, lead lists and alerts. Card required; $79/month after the trial unless you cancel. Cancel anytime.';
+      const a = banner.querySelector('a');
+      a.textContent = 'Start free trial';
+      a.addEventListener('click', async ev => {
+        ev.preventDefault();
+        a.textContent = 'Opening secure checkout…';
+        try {
+          const r = await fetch('/api/stripe/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tier: 'pro', interval: 'month' }) });
+          const d = await r.json();
+          if (d.url) { window.location = d.url; return; }
+        } catch (e) {}
+        window.location = '/upgrade';
+      });
+    }
   }
 
   // Lookup limit display — handle both field name formats

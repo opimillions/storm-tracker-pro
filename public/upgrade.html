@@ -37,7 +37,7 @@
 <div class="upgrade-page">
   <div style="text-align:center;margin-bottom:32px">
     <h1 style="font-size:1.8em;color:var(--navy);margin-bottom:8px">Choose Your Plan</h1>
-    <p style="color:var(--muted)">Upgrade anytime. Cancel anytime. Access continues through end of billing period.</p>
+    <p style="color:var(--muted)" id="planIntro">Upgrade anytime. Cancel anytime. Access continues through end of billing period.</p>
   </div>
 
   <div class="billing-toggle" role="group" aria-label="Billing period">
@@ -212,6 +212,14 @@ async function checkout(tier) {
     alertEl.style.display = 'block';
   }
 }
+
+// First subscription: say that every plan starts with 10 days free, and what happens after.
+fetch('/api/me').then(r => r.ok ? r.json() : null).then(d => {
+  const u = d && d.user;
+  if (!u || u.trialStartedAt || u.stripeSubscriptionId || !['trial'].includes(u.tier)) return;
+  document.getElementById('planIntro').innerHTML = '<strong>Every plan starts with 10 days free.</strong> Card required. Your card is charged the plan price on day 11 unless you cancel before then in Settings → Plan &amp; billing or by calling (817) 618-9884. Cancel anytime.';
+  document.querySelectorAll('button[onclick^="checkout("]').forEach(b => { b.textContent = b.textContent.replace(/^Select /, 'Start 10-day trial: '); });
+}).catch(() => {});
 
 async function logout() {
   await fetch('/api/auth/logout', { method: 'POST' });

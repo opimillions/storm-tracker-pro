@@ -28,7 +28,7 @@ function header() {
   <nav class="site-nav" aria-label="Main">
     <a href="/hail-maps">Hail maps</a><a href="/#features">Features</a><a href="/#pricing">Pricing</a><a href="/alerts">Free alerts</a><a href="/find-a-pro">Find a pro</a>
     <a href="/login" style="color:#fff">Sign in</a>
-    <a href="/register" class="btn btn-accent">Run a free report</a>
+    <a href="/register" class="btn btn-accent">Start free trial</a>
   </nav></div></header>`;
 }
 
@@ -297,7 +297,7 @@ module.exports = function publicPages(app, { db }) {
           <li>To get hail alerts on the phone, open the app and tap <strong>Enable Alerts</strong> on the Lookup page, then allow notifications.</li>
           <li>Updates arrive automatically. There's nothing to update in an app store.</li>
         </ul>
-        <p style="margin-top:28px"><a class="btn btn-navy" href="/register">Create a free account</a></p>
+        <p style="margin-top:28px"><a class="btn btn-navy" href="/register">Start a 10-day free trial</a></p>
       </div></section>`,
     }));
   });
@@ -542,7 +542,7 @@ module.exports = function publicPages(app, { db }) {
         <div class="table-wrap"><table class="data"><thead><tr><th>Date</th><th>Radar at property</th><th>Radar within 1 mi</th><th>Radar within 3 mi</th><th>Severity</th></tr></thead><tbody>
         ${dates.map(s => `<tr><td>${fmtShort(s.date)}</td><td>${s.radar ? inch(s.radar.atPropertyIn) : '-'}</td><td>${s.radar ? inch(s.radar.within1miIn) : '-'}</td><td>${s.radar ? inch(s.radar.within3miIn) : '-'}</td><td>${esc(s.severity)}</td></tr>`).join('') || '<tr><td colspan="5">No hail days yet.</td></tr>'}
         </tbody></table></div>
-        <p style="margin-top:28px"><a class="btn btn-accent" href="/register">Run your free report</a></p>
+        <p style="margin-top:28px"><a class="btn btn-accent" href="/register">Start your 10-day free trial</a></p>
       </div></section>`,
     }));
   });

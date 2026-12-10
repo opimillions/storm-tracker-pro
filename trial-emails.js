@@ -14,7 +14,8 @@ module.exports = function(cron, userOps, env) {
       const from = undefined; // mailer picks EMAIL_FROM
 
       const allUsers = await userOps.getAll();
-      const trialUsers = allUsers.filter(u => u.tier === 'trial' && u.createdAt);
+      // Only the old free-report accounts; card-trial sign-ups (lookupLimit 0) never had a free lookup.
+      const trialUsers = allUsers.filter(u => u.tier === 'trial' && u.createdAt && u.lookupLimit !== 0);
 
       for (const user of trialUsers) {
         const daysSince = Math.floor((Date.now() - new Date(user.createdAt).getTime()) / 86400000);

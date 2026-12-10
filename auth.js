@@ -89,7 +89,9 @@ function requireActiveSubscription(req, res, next) {
   const user = req.user;
   if (!userOps.canLookup(user)) {
     const msg = user.tier === 'trial'
-      ? 'Your 1 free report has been used. Upgrade for unlimited reports (from $39/mo).'
+      ? (user.lookupLimit === 0
+        ? 'Start your 10-day free trial to run reports. Card required; you won\'t be charged until day 11, and you can cancel anytime.'
+        : 'Your 1 free report has been used. Upgrade for unlimited reports (from $39/mo).')
       : 'Subscription required.';
     if (req.path.startsWith('/api/')) return res.status(402).json({ error: msg, upgrade: true });
     return res.redirect('/upgrade');
