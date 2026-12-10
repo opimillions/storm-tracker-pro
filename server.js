@@ -71,13 +71,23 @@ app.post('/api/stripe/webhook', express.raw({ type: 'application/json' }), async
         const email = session.customer_email || (session.customer_details && session.customer_details.email);
         const user = (meta.userId && await userOps.findById(meta.userId)) || (email && await userOps.findByEmail(email));
         if (user) {
-          await userOps.updateSubscription(user._id, { customerId: session.customer, subscriptionId: session.subscription, status: 'active', tier: purchasedTier });
+          // A trial checkout's subscription is "trialing" until the first charge.
+          let status = 'active', trialEnd = null;
+          try {
+            if (session.subscription) {
+              const sub = await stripe.subscriptions.retrieve(typeof session.subscription === 'string' ? session.subscription : session.subscription.id);
+              status = sub.status || 'active';
+              if (sub.trial_end) trialEnd = new Date(sub.trial_end * 1000).toISOString();
+            }
+          } catch (e) { console.error('[webhook] subscription lookup', e.message); }
+          await userOps.updateSubscription(user._id, { customerId: session.customer, subscriptionId: session.subscription, status, tier: purchasedTier });
+          if (trialEnd) await userOps.update(user._id, { trialStartedAt: new Date().toISOString(), trialEndsAt: trialEnd });
           await userOps.updateTier(user._id, purchasedTier, tierLookupLimit(purchasedTier));
           // Remember the plan they paid for, so it can be restored if a failed card is fixed later.
           await userOps.update(user._id, { paidTier: purchasedTier });
           if (user.referredBy) { try { await affiliateOps.recordReferral(user.referredBy, user._id, purchasedTier); } catch (e) { /* non-fatal */ } }
           console.log('Subscription activated: ' + user.email + ' -> ' + purchasedTier);
-          sendWelcomeEmail(user.email || email, purchasedTier).catch(e => console.error('Welcome email failed:', e.message));
+          sendWelcomeEmail(user.email || email, purchasedTier, trialEnd).catch(e => console.error('Welcome email failed:', e.message));
         }
         break;
       }
@@ -93,6 +103,18 @@ app.post('/api/stripe/webhook', express.raw({ type: 'application/json' }), async
           await userOps.updateSubscription(user._id, { status: sub.status, tier });
           await userOps.updateTier(user._id, tier, tierLookupLimit(tier));
           if (active) await userOps.update(user._id, { paidTier: tier });
+          const endSec = sub.status === 'trialing' && sub.trial_end ? sub.trial_end : sub.current_period_end;
+          await userOps.update(user._id, { cancelAt: sub.cancel_at_period_end && endSec ? new Date(endSec * 1000).toISOString() : null });
+        }
+        break;
+      }
+      // Stripe sends this 3 days before a trial ends: tell them the date and amount, and how to cancel.
+      case 'customer.subscription.trial_will_end': {
+        const sub = event.data.object;
+        const user = await userOps.findByStripeCustomer(sub.customer);
+        if (user && !sub.cancel_at_period_end && user.trialReminderFor !== sub.id) {
+          const sent = await require('./lib/trial-billing').sendTrialEndingEmail(user, sub, process.env.BASE_URL || 'https://stormcheckpro.thepublicadjustertx.com');
+          if (sent) await userOps.update(user._id, { trialReminderFor: sub.id });
         }
         break;
       }
@@ -103,18 +125,20 @@ app.post('/api/stripe/webhook', express.raw({ type: 'application/json' }), async
   res.json({ received: true });
 });
 
-async function sendWelcomeEmail(to, tier) {
+async function sendWelcomeEmail(to, tier, trialEnd) {
   const mailer = require('./lib/mailer');
   if (!to || !mailer.isConfigured()) return;
   const baseUrl = process.env.BASE_URL || 'https://stormcheckpro.thepublicadjustertx.com';
   const btn = (href, label, bg) => `<a href="${href}" style="display:inline-block;background:${bg};color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold;margin:4px 8px 4px 0">${label}</a>`;
   await mailer.sendMail({
     to,
-    subject: "You're all set on StormCheck Pro: get the iPhone app",
-    html: mailer.layout('Welcome to StormCheck Pro', `<p>Your subscription is active. Thank you!</p>
+    subject: trialEnd ? 'Your 10-day StormCheck Pro trial has started' : "You're all set on StormCheck Pro: get the iPhone app",
+    html: mailer.layout('Welcome to StormCheck Pro', `<p>${trialEnd
+        ? `Your 10-day free trial has started. Your card won't be charged until ${require('./lib/trial-billing').mdY(trialEnd)}, and you can cancel anytime before then in Settings or by calling (817) 618-9884. We'll email you a reminder 3 days before.`
+        : 'Your subscription is active. Thank you!'}</p>
       <p><strong>Get the iPhone app</strong> and sign in with this same email and password. Everything in your plan works in the app.</p>
       <p>${btn(APP_STORE_URL, '📱 Download the iPhone app', '#172235')}${btn(baseUrl + '/dashboard', 'Open StormCheck Pro', '#0E7490')}</p>
-      <p style="color:#5b6a80;font-size:13px">Manage or cancel your plan anytime from Settings on the website.</p>`),
+      <p style="color:#5b6a80;font-size:13px">Manage or cancel your plan anytime from Settings → Plan &amp; billing on the website.</p>`),
   });
 }
 
@@ -231,11 +255,15 @@ app.post('/api/auth/register', async (req, res) => {
     const invite = inviteCode ? await db.inviteOps.usable(inviteCode) : null;
     await userOps.create(invite
       ? { email, password, name, company, phone: typeof b.phone === 'string' ? b.phone : null, role: 'subscriber', tier: invite.tier || 'partner', invitedBy: invite.code }
-      : { email, password, name, company, phone: typeof b.phone === 'string' ? b.phone : null, role: 'subscriber', tier: 'trial', lookupLimit: 1 });
+      : { email, password, name, company, phone: typeof b.phone === 'string' ? b.phone : null, role: 'subscriber', tier: 'trial',
+          // With the card-up-front trial on (TRIAL_DAYS > 0), lookups start when the trial starts.
+          lookupLimit: require('./lib/trial-billing').trialDays() > 0 ? 0 : 1 });
     if (invite) { await db.inviteOps.use(invite.code); res.clearCookie('scp_invite'); }
     // Record where the sign-up came from (UTM tags kept by /js/tracking.js).
     const utm = require('./tracking-routes').readUtm(req);
     if (utm) { const nu = await userOps.findByEmail(email); if (nu) await userOps.update(nu._id, { signupSource: utm }); }
+    // Keep a record of the trial terms the person agreed to (date, IP and the exact wording shown).
+    if (!invite && b.agreedTrialTerms) { const nu = await userOps.findByEmail(email); if (nu) await userOps.update(nu._id, { trialTermsAcceptedAt: new Date().toISOString(), trialTermsIp: String(req.ip || ''), trialTermsText: typeof b.trialTermsText === 'string' ? b.trialTermsText.slice(0, 600) : null }); }
     const user = await userOps.findByEmail(email);
     // Track affiliate referral if ref cookie set
     const refCode = (req.cookies && req.cookies.ref) ? req.cookies.ref : null;
@@ -927,15 +955,19 @@ app.post('/api/stripe/checkout', requireAuth, async (req, res) => {
     if (!discount) return res.status(400).json({ error: `Promo code "${String(promoCode).slice(0, 40)}" isn't valid or has expired. Remove it to continue.`, promo: true });
   }
 
+  // First subscription: TRIAL_DAYS free (default 10), card collected now, charged when the trial ends.
+  const trialBilling = require('./lib/trial-billing');
+  const days = trialBilling.eligibleForTrial(req.user) ? trialBilling.trialDays() : 0;
   try {
     const session = await stripe.checkout.sessions.create({
       mode: 'subscription',
       payment_method_types: ['card'],
       customer_email: req.user.email,
       line_items: [{ price: priceId, quantity: 1 }],
-      success_url: `${process.env.BASE_URL}/dashboard?subscribed=1&plan=${encodeURIComponent(tier || 'pro')}&billing=${interval}`,
-      cancel_url: `${process.env.BASE_URL}/upgrade`,
-      metadata: { userId: req.user._id, tier: tier || 'pro', interval },
+      ...(days ? { payment_method_collection: 'always', subscription_data: { trial_period_days: days, metadata: { userId: req.user._id, tier: tier || 'pro' } } } : {}),
+      success_url: `${process.env.BASE_URL}/dashboard?subscribed=1&plan=${encodeURIComponent(tier || 'pro')}&billing=${interval}${days ? '&trial=' + days : ''}`,
+      cancel_url: `${process.env.BASE_URL}/upgrade${days ? '?trial=1' : ''}`,
+      metadata: { userId: req.user._id, tier: tier || 'pro', interval, trialDays: String(days) },
       // Yearly checkouts don't get Stripe's own code box, so the trial code can't be slipped in there.
       ...(discount ? { discounts: [discount] } : interval === 'month' ? { allow_promotion_codes: true } : {}),
     });
@@ -951,6 +983,7 @@ require('./platform-routes')(app, { requireAuth, requireAdmin, requireActiveSubs
 require('./integration-routes')(app, { requireAuth, tierFeatures, db });
 require('./help-routes')(app, { requireAuth, requireAdmin, tierFeatures, db });
 require('./tracking-routes')(app);
+require('./lib/trial-billing').routes(app, { requireAuth, db, stripeFactory: () => require('stripe')(process.env.STRIPE_SECRET_KEY) });
 require('./recap-routes')(app, { db, requireAuth, requireAdmin });
 require('./security-routes')(app, { db, requireAuth, requireAdmin });
 

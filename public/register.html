@@ -18,7 +18,10 @@
     .login-footer { text-align: center; margin-top: 16px; font-size: 0.88em; color: rgba(255,255,255,0.6); }
     .login-footer a { color: var(--accent); text-decoration: none; }
     .trial-info { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 7px; padding: 12px 14px; margin-bottom: 20px; font-size: 0.85em; color: #166534; }
-  </style>
+    .terms-check { display: flex; gap: 10px; align-items: flex-start; font-size: 0.92em; margin: 4px 0 14px; cursor: pointer; }
+  .terms-check input { width: 18px; height: 18px; margin-top: 2px; flex-shrink: 0; }
+  .trial-terms { font-size: 0.88em; line-height: 1.5; color: #334155; margin-top: 14px; }
+</style>
   <script src="/js/tracking.js" async></script>
 <script src="/js/native-app.js"></script>
 </head>
@@ -30,14 +33,17 @@
   </div>
 
   <div class="register-card">
-    <h2>Create Your Account</h2>
-    <span class="trial-badge" id="trialBadge">1 Free Hail Report · No Credit Card</span>
+    <h2>Start Your Free Trial</h2>
+    <span class="trial-badge" id="trialBadge">10 Days Free · Cancel Anytime</span>
 
     <div class="trial-info" id="partnerInfo" style="display:none"></div>
     <div class="trial-info" id="trialInfo">
-      ✅ No credit card required<br>
-      ✅ 1 free hail history report included<span data-hide-in-app><br>
-      ✅ Upgrade to Pro for unlimited lookups ($79/mo)</span>
+      ✅ Unlimited hail reports, swath maps, lead lists and alerts<br>
+      ✅ Card required to start. You won't be charged until day 11<br>
+      ✅ Cancel anytime in Settings, or give us a call
+    </div>
+    <div class="trial-info" id="appInfo" style="display:none">
+      New accounts are created on the StormCheck Pro website. Already have an account? Sign in below.
     </div>
 
     <div id="errorMsg" class="alert alert-error" style="display:none"></div>
@@ -63,7 +69,12 @@
         <label>Password * (min 8 characters)</label>
         <input type="password" id="password" placeholder="••••••••" required autocomplete="new-password" minlength="8">
       </div>
-      <button type="submit" class="btn btn-primary btn-block" id="regBtn">Create Free Account</button>
+      <label class="terms-check" id="termsCheck">
+        <input type="checkbox" id="agreeTerms" required>
+        <span id="termsText">I agree to the trial terms below.</span>
+      </label>
+      <button type="submit" class="btn btn-primary btn-block" id="regBtn">Start My Free Trial →</button>
+      <p class="trial-terms" id="trialTerms">StormCheck Pro is free for 10 days, then <strong>$79/month</strong> for the Pro plan, charged to your card on day 11 and every month after until you cancel. Cancel anytime before day 11 in Settings → Plan &amp; billing, or call <a href="tel:+18176189884">(817) 618-9884</a>, and you won't be charged. We'll email you 3 days before your trial ends.</p>
     </form>
   </div>
 
@@ -92,12 +103,14 @@
           password: document.getElementById('password').value,
           phone: document.getElementById('phone').value,
           invite: inviteCode || undefined,
+          agreedTrialTerms: !!(document.getElementById('agreeTerms') && document.getElementById('agreeTerms').checked),
+          trialTermsText: document.getElementById('trialTerms') ? document.getElementById('trialTerms').textContent.trim().slice(0, 600) : undefined,
         })
       });
       const data = await res.json();
       if (data.success) {
         if (window.scpTrack) window.scpTrack('signup');
-        // Pay-now link: account is made, go straight to Stripe for the plan in the link.
+        // Account is made: go straight to Stripe for the 10-day trial on the plan in the link (Pro by default).
         if (choosePlan) { window.location = '/upgrade' + (payBilling === 'year' ? '?billing=year' : ''); return; }
         if (payPlan) {
           btn.innerHTML = '<span class="spinner"></span> Opening secure checkout...';
@@ -133,23 +146,41 @@
   const PLANS = { starter: ['Starter', '$39/mo', '$390/yr'], pro: ['Pro', '$79/mo', '$790/yr'], team: ['Team', '$149/mo', '$1,490/yr'], enterprise: ['Enterprise', '$199/mo', '$1,990/yr'] };
   const qs = new URLSearchParams(location.search);
   const noPay = inviteCode || document.documentElement.classList.contains('native-app');
-  const payPlan = !noPay && PLANS[qs.get('plan')] ? qs.get('plan') : null;
   // plan=choose: sign up, then the plans page so they pick for themselves.
   const choosePlan = !noPay && qs.get('plan') === 'choose';
+  // Everyone else starts the 10-day trial on Pro monthly unless the link names another plan.
+  const payPlan = noPay || choosePlan ? null : (PLANS[qs.get('plan')] ? qs.get('plan') : 'pro');
   const payBilling = qs.get('billing') === 'year' ? 'year' : 'month';
-  let btnLabel = 'Create Free Account';
+  let btnLabel = 'Start My Free Trial →';
   if (choosePlan) {
     btnLabel = 'Continue to Plans →';
     document.getElementById('regBtn').innerHTML = btnLabel;
-    document.getElementById('trialBadge').textContent = 'Plans from $39/mo · Cancel anytime';
-    document.getElementById('trialInfo').innerHTML = '✅ Unlimited hail history reports<br>✅ Create your account, then pick the plan that fits<br>✅ Pay securely with Stripe, cancel anytime<br><a href="/register" style="font-size:0.9em">Just want 1 free report first? Start free instead</a>';
+    document.getElementById('trialBadge').textContent = '10 Days Free on Any Plan · Cancel Anytime';
+    document.getElementById('trialInfo').innerHTML = '✅ Unlimited hail reports on every plan<br>✅ Create your account, then pick the plan that fits<br>✅ 10 days free, card required. Cancel anytime';
+    document.getElementById('trialTerms').innerHTML = 'Every plan starts with 10 days free. Your card is charged the plan price on day 11 and every month (or year) after until you cancel. Cancel anytime before day 11 in Settings → Plan &amp; billing, or call <a href="tel:+18176189884">(817) 618-9884</a>, and you won\'t be charged.';
   }
   if (payPlan) {
     const [label, m, y] = PLANS[payPlan];
-    btnLabel = 'Continue to Payment →';
+    const price = payBilling === 'year' ? y : m;
+    const per = payBilling === 'year' ? 'year' : 'month';
+    if (payPlan !== 'pro' || payBilling === 'year') {
+      document.getElementById('trialBadge').textContent = label + ' plan · 10 Days Free';
+    }
+    document.getElementById('trialTerms').innerHTML = 'StormCheck Pro is free for 10 days, then <strong>' + price.replace('/mo', '/month').replace('/yr', '/year') + '</strong> for the ' + label + ' plan, charged to your card on day 11 and every ' + per + ' after until you cancel. Cancel anytime before day 11 in Settings → Plan &amp; billing, or call <a href="tel:+18176189884">(817) 618-9884</a>, and you won\'t be charged. We\'ll email you 3 days before your trial ends.';
+  }
+  // Partner invites are free; the iPhone app doesn't take sign-ups or payments.
+  if (noPay) {
+    document.getElementById('termsCheck').remove();
+    document.getElementById('trialTerms').remove();
+    btnLabel = 'Create Account';
     document.getElementById('regBtn').innerHTML = btnLabel;
-    document.getElementById('trialBadge').textContent = label + ' plan: ' + (payBilling === 'year' ? y + ' (2 months free)' : m);
-    document.getElementById('trialInfo').innerHTML = '✅ Unlimited hail history reports<br>✅ Create your account, then pay securely with Stripe<br>✅ Cancel anytime<br><a href="/register" style="font-size:0.9em">Just want 1 free report first? Start free instead</a>';
+  }
+  if (document.documentElement.classList.contains('native-app') && !inviteCode) {
+    document.getElementById('registerForm').style.display = 'none';
+    document.getElementById('trialInfo').style.display = 'none';
+    document.getElementById('trialBadge').style.display = 'none';
+    document.getElementById('appInfo').style.display = 'block';
+    document.querySelector('.register-card h2').textContent = 'StormCheck Pro';
   }
   if (inviteCode && inviteCode !== 'expired') {
     fetch('/api/invites/' + encodeURIComponent(inviteCode)).then(r => r.json()).then(d => {
@@ -162,7 +193,7 @@
     }).catch(() => {});
   } else if (inviteCode === 'expired') {
     const e = document.getElementById('errorMsg');
-    e.textContent = 'That invite link has expired or reached its limit. You can still start a free trial below.';
+    e.textContent = 'That invite link has expired or reached its limit. You can still start a 10-day free trial below.';
     e.style.display = 'block';
   }
 </script>

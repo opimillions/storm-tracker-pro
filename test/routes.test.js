@@ -134,17 +134,27 @@ test('forgot password always answers the same (no account probing)', async () =>
   assert.strictEqual(r.status, 400);
 });
 
-test('lookup: trial gets one report, then must upgrade', async () => {
+test('lookup: new sign-ups start the 10-day trial (card at checkout) before running reports', async () => {
   const c = client();
-  await c.post('/api/auth/register', { name: 'Dee', email: 'dee@roof.co', password: 'password123' });
+  await c.post('/api/auth/register', { name: 'Dee', email: 'dee@roof.co', password: 'password123', agreedTrialTerms: true, trialTermsText: 'free for 10 days, then $79/month' });
+  const me = (await c.get('/api/me')).json.user;
+  assert.strictEqual(me.lookupLimit, 0, 'no free report any more');
+  assert.ok(me.trialTermsAcceptedAt, 'consent to the trial terms is recorded');
   let r = await c.post('/api/lookup', { address: '100 Test St, Southlake, TX 76092', lat: 32.945, lon: -97.135, state: 'TX', years: 5 });
+  assert.strictEqual(r.status, 402);
+  assert.ok(r.json.upgrade);
+  assert.match(r.json.error, /10-day free trial/);
+  // Checkout completes (trial started) -> unlimited reports.
+  const payload = JSON.stringify({ id: 'evt_dee', object: 'event', type: 'checkout.session.completed',
+    data: { object: { id: 'cs_dee', customer: 'cus_dee', subscription: null, customer_email: 'dee@roof.co', metadata: { userId: me._id, tier: 'pro' } } } });
+  const sig = require('stripe')('sk_test_dummy').webhooks.generateTestHeaderString({ payload, secret: WEBHOOK_SECRET });
+  r = await c.post('/api/stripe/webhook', payload, { 'Content-Type': 'application/json', 'stripe-signature': sig });
+  assert.strictEqual(r.status, 200, r.text);
+  r = await c.post('/api/lookup', { address: '100 Test St, Southlake, TX 76092', lat: 32.945, lon: -97.135, state: 'TX', years: 5 });
   assert.strictEqual(r.status, 200, r.text);
   assert.strictEqual(r.json.stormDates[0].date, '2025-05-28');
   assert.strictEqual(r.json.stormDates[0].radar.atPropertyIn, 1.75);
   assert.ok(r.json.score > 0);
-  r = await c.post('/api/lookup', { address: '100 Test St, Southlake, TX 76092', lat: 32.945, lon: -97.135, years: 5 });
-  assert.strictEqual(r.status, 402);
-  assert.ok(r.json.upgrade);
   r = await client().post('/api/lookup', { address: 'x', lat: 32, lon: -97 });
   assert.strictEqual(r.status, 401, 'signed out');
 });

@@ -20,7 +20,14 @@
     .locked-msg { background:#f9fafb;border:1px solid var(--border);border-radius:8px;padding:20px;text-align:center;color:var(--muted);font-size:0.9em; }
     .color-row { display:flex;gap:10px;align-items:center; }
     .color-swatch { width:40px;height:40px;border-radius:8px;border:1px solid var(--border);cursor:pointer; }
-  </style>
+      .cx-overlay { position: fixed; inset: 0; background: rgba(7,18,35,0.55); z-index: 3000; display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .cx-box { background: #fff; border-radius: 14px; max-width: 520px; width: 100%; padding: 22px; position: relative; max-height: 92vh; overflow-y: auto; }
+    .cx-close { position: absolute; top: 10px; right: 12px; background: none; border: none; font-size: 1.6em; cursor: pointer; color: #64748b; }
+    .cx-call { display: flex; justify-content: space-between; align-items: center; gap: 12px; background: #ecfeff; border: 1px solid #a5f3fc; border-radius: 10px; padding: 12px 14px; margin: 14px 0; flex-wrap: wrap; }
+    .cx-label { display: block; font-weight: 600; font-size: 0.9em; margin: 12px 0 6px; }
+    .cx-box select, .cx-box textarea { width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; }
+    .btn-danger { background: #b91c1c; color: #fff; border: none; }
+</style>
 <script src="/js/native-app.js"></script>
 </head>
 <body>
@@ -39,6 +46,36 @@
         <div style="color:var(--muted);font-size:0.88em;margin-top:4px" id="planDesc"></div>
       </div>
       <a href="/upgrade" class="btn btn-primary btn-sm">Upgrade Plan</a>
+    </div>
+  </div>
+
+  <!-- Plan & billing: trial status, cancel (with call and feedback options), resume -->
+  <div class="card" id="billing" data-hide-in-app style="margin-bottom:20px;display:none">
+    <div style="font-weight:700;color:var(--navy);font-size:1.05em">Plan &amp; billing</div>
+    <div id="billingStatus" style="margin-top:8px;font-size:0.92em;line-height:1.5"></div>
+    <div id="billingActions" style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap"></div>
+  </div>
+
+  <div id="cancelModal" class="cx-overlay" style="display:none" role="dialog" aria-modal="true" aria-labelledby="cxTitle">
+    <div class="cx-box">
+      <button class="cx-close" onclick="closeCancel()" aria-label="Close">×</button>
+      <h3 id="cxTitle">Before you go</h3>
+      <p id="cxIntro" style="color:var(--muted);font-size:0.92em"></p>
+      <div class="cx-call">
+        <div><strong>Rather talk to a person?</strong><br><span style="font-size:0.9em;color:var(--muted)">We can help with setup, change your plan or cancel it for you.</span></div>
+        <a class="btn btn-outline btn-sm" id="cxCallBtn" href="tel:+18176189884">📞 Call (817) 618-9884</a>
+      </div>
+      <label class="cx-label" for="cxReason">What's the main reason you're leaving? <span style="font-weight:400;color:var(--muted)">(optional)</span></label>
+      <select id="cxReason"><option value="">Choose one</option></select>
+      <label class="cx-label" for="cxComments">Anything we could do better? <span style="font-weight:400;color:var(--muted)">(optional)</span></label>
+      <textarea id="cxComments" rows="3" maxlength="2000" placeholder="Your feedback goes straight to the owner."></textarea>
+      <label style="display:flex;gap:8px;align-items:center;font-size:0.9em;margin:10px 0"><input type="checkbox" id="cxWantsCall"> Call me back about this <input type="tel" id="cxPhone" placeholder="Your phone" style="flex:1;min-width:0;padding:6px 8px"></label>
+      <div id="cxMsg" class="alert" style="display:none;margin:8px 0"></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+        <button class="btn btn-primary" onclick="closeCancel()">Keep my subscription</button>
+        <button class="btn btn-outline" onclick="sendFeedbackOnly()">Just send feedback</button>
+        <button class="btn btn-danger" id="cxConfirm" onclick="confirmCancel()">Cancel subscription</button>
+      </div>
     </div>
   </div>
 
@@ -175,10 +212,10 @@ async function init() {
   const meRes = await fetch('/api/me');
   const { user, features } = await meRes.json();
   currentTier = user.tier;
-  const tierLabels = { trial:'Free Trial', starter:'Starter', pro:'Pro', team:'Team', enterprise:'Enterprise', client:'Client', admin:'Admin' };
+  const tierLabels = { trial:'No plan yet', starter:'Starter', pro:'Pro', team:'Team', enterprise:'Enterprise', client:'Client', admin:'Admin' };
   document.getElementById('planName').textContent = tierLabels[user.tier] || user.tier;
   const descs = {
-    trial: '1 free lookup included. Upgrade for unlimited lookups.',
+    trial: 'Start your 10-day free trial to run unlimited reports.',
     starter: 'Unlimited reports · 1 state',
     pro: 'Unlimited reports · Nationwide · Storm playback · Company name on reports',
     team: 'Unlimited reports · Nationwide · Hail warning alerts · Up to 5 users · Logo on reports',
@@ -188,6 +225,71 @@ async function init() {
   };
   document.getElementById('planDesc').textContent = descs[user.tier] || '';
 }
+
+// ── Plan & billing ──────────────────────────────────────────────────────────
+const mdY = iso => { const d = new Date(iso); return `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}-${d.getFullYear()}`; };
+let billing = null;
+async function loadBilling() {
+  const r = await fetch('/api/billing/status');
+  if (!r.ok) return;
+  billing = await r.json();
+  if (!billing.hasSubscription) return;
+  const box = document.getElementById('billing'); box.style.display = 'block';
+  const st = document.getElementById('billingStatus'), act = document.getElementById('billingActions');
+  const price = billing.price ? ` (${billing.price})` : '';
+  if (billing.error) st.textContent = billing.error;
+  else if (billing.cancelAtPeriodEnd) {
+    const end = billing.status === 'trialing' ? billing.trialEnd : billing.periodEnd;
+    st.innerHTML = `Your subscription is canceled. ${billing.status === 'trialing' ? "You won't be charged." : "You won't be charged again."} Access ends <strong>${mdY(end)}</strong>.`;
+    act.innerHTML = '<button class="btn btn-primary btn-sm" onclick="resumeSub()">Keep my subscription</button>';
+  } else if (billing.status === 'trialing') {
+    st.innerHTML = `Free trial${price}. Your trial ends <strong>${mdY(billing.trialEnd)}</strong>, and your card will be charged then unless you cancel.`;
+    act.innerHTML = '<button class="btn btn-outline btn-sm" onclick="openCancel()">Cancel subscription</button>';
+  } else {
+    st.innerHTML = `Status: <strong>${billing.status === 'active' ? 'Active' : billing.status}</strong>${price}${billing.periodEnd ? ` · Renews ${mdY(billing.periodEnd)}` : ''}.`;
+    act.innerHTML = '<button class="btn btn-outline btn-sm" onclick="openCancel()">Cancel subscription</button>';
+  }
+  const sel = document.getElementById('cxReason');
+  if (sel.options.length === 1) (billing.reasons || []).forEach(r => sel.add(new Option(r, r)));
+  if (location.hash === '#billing') box.scrollIntoView({ behavior: 'smooth' });
+}
+function openCancel() {
+  const trial = billing && billing.status === 'trialing';
+  const end = trial ? billing.trialEnd : billing && billing.periodEnd;
+  document.getElementById('cxIntro').textContent = trial
+    ? `If you cancel now you won't be charged, and you keep access until your trial ends${end ? ' on ' + mdY(end) : ''}.`
+    : `If you cancel, you won't be charged again and you keep access until ${end ? mdY(end) : 'the end of this billing period'}.`;
+  document.getElementById('cxMsg').style.display = 'none';
+  document.getElementById('cancelModal').style.display = 'flex';
+}
+function closeCancel() { document.getElementById('cancelModal').style.display = 'none'; }
+function cxBody(extra) {
+  return JSON.stringify(Object.assign({
+    reason: document.getElementById('cxReason').value || undefined,
+    comments: document.getElementById('cxComments').value,
+    wantsCall: document.getElementById('cxWantsCall').checked,
+    callPhone: document.getElementById('cxPhone').value,
+  }, extra));
+}
+function cxShow(text, ok) { const m = document.getElementById('cxMsg'); m.className = 'alert ' + (ok ? 'alert-success' : 'alert-error'); m.textContent = text; m.style.display = 'block'; }
+async function sendFeedbackOnly() {
+  const r = await fetch('/api/billing/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: cxBody({ feedbackOnly: true }) });
+  cxShow(r.ok ? 'Thanks. Your feedback went to the owner. Your subscription has not changed.' : 'Could not send feedback. Please try again.', r.ok);
+}
+async function confirmCancel() {
+  const btn = document.getElementById('cxConfirm'); btn.disabled = true; btn.textContent = 'Canceling…';
+  const r = await fetch('/api/billing/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: cxBody({}) });
+  const d = await r.json().catch(() => ({}));
+  btn.disabled = false; btn.textContent = 'Cancel subscription';
+  if (!r.ok) return cxShow(d.error || 'Could not cancel. Call (817) 618-9884 and we will do it for you.', false);
+  cxShow(`Canceled. ${d.inTrial ? "You won't be charged." : "You won't be charged again."} You keep access until ${mdY(d.endsAt)}. A confirmation email is on its way.`, true);
+  setTimeout(() => { closeCancel(); loadBilling(); }, 2500);
+}
+async function resumeSub() {
+  const r = await fetch('/api/billing/resume', { method: 'POST' });
+  if (r.ok) loadBilling(); else alert('Could not update your subscription. Call (817) 618-9884.');
+}
+loadBilling();
 
 async function saveProfile() {
   const btn = event.target;

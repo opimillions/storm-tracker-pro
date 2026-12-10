@@ -75,6 +75,10 @@ function script(c) {
         if (C.ga4 && window.gtag) gtag('event', 'sign_up', { method: 'email' });
         if (C.ads && C.adsSignup && window.gtag) gtag('event', 'conversion', { send_to: C.ads + '/' + C.adsSignup });
         if (C.li && C.liSignup && window.lintrk) lintrk('track', { conversion_id: Number(C.liSignup) });
+      } else if (event === 'start_trial') {
+        // A free trial is not a sale yet: report the trial with its predicted value.
+        if (C.meta && window.fbq) fbq('track', 'StartTrial', { value: 0, currency: 'USD', predicted_ltv: value * 12 });
+        if (C.ga4 && window.gtag) gtag('event', 'start_trial', { plan: data.plan || '' });
       } else if (event === 'subscribe') {
         if (C.meta && window.fbq) fbq('track', 'Subscribe', { value: value, currency: 'USD', predicted_ltv: value * 12 });
         if (C.ga4 && window.gtag) gtag('event', 'purchase', { value: value, currency: 'USD', items: [{ item_name: 'StormCheck Pro ' + (data.plan || '') }] });
