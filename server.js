@@ -145,6 +145,8 @@ async function sendWelcomeEmail(to, tier, trialEnd) {
 app.use(compression());
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true }));
+// Refuse card, bank, SSN and ID numbers in anything typed into the app.
+app.use(require('./lib/sensitive-guard').middleware());
 app.use(cookieParser());
 
 // Force HTTPS in production
