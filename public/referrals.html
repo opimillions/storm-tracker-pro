@@ -69,7 +69,6 @@
       <div class="f"><label for="claim">Claim number (optional)</label><input id="claim" maxlength="60"></div>
       <div class="f"><label for="dol">Date of loss (optional)</label><input id="dol" type="date"></div>
     </div>
-    <div class="f" style="margin-top:12px"><label for="notes">Notes for the pro (optional)</label><textarea id="notes" rows="3" maxlength="1500" placeholder="What the adjuster said, what's been paid, roof age, anything useful"></textarea></div>
     <div style="margin-top:16px">
       <div style="font-weight:700;color:var(--navy);margin-bottom:6px" id="proLabel">Send to</div>
       <div class="pros" id="pros"><div class="muted">Loading…</div></div>
@@ -145,7 +144,7 @@
         category: cat, proId: pro.value, consent: true,
         homeownerName: document.getElementById('hoName').value, homeownerPhone: document.getElementById('hoPhone').value, homeownerEmail: document.getElementById('hoEmail').value,
         address: document.getElementById('addr').value, reason: document.getElementById('reason').value, carrier: document.getElementById('carrier').value,
-        claimNumber: document.getElementById('claim').value, dateOfLoss: document.getElementById('dol').value, notes: document.getElementById('notes').value,
+        claimNumber: document.getElementById('claim').value, dateOfLoss: document.getElementById('dol').value,
         lat: prefill.lat, lon: prefill.lon, state: prefill.state,
       }) });
       var d = await r.json();

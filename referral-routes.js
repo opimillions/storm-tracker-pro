@@ -83,7 +83,8 @@ module.exports = function referralRoutes(app, { db, requireAuth, requireAdmin, g
       homeownerEmail: clean(b.homeownerEmail, 120).toLowerCase(), address: clean(b.address, 200),
       carrier: clean(b.carrier, 80), claimNumber: clean(b.claimNumber, 60),
       dateOfLoss: /^\d{4}-\d{2}-\d{2}$/.test(b.dateOfLoss) ? b.dateOfLoss : '',
-      reason: REASONS[b.reason] ? b.reason : 'other', notes: clean(b.notes, 1500),
+      reason: REASONS[b.reason] ? b.reason : 'other',
+      // No free-text notes: claim details live in the user's own CRM, not here.
     };
     if (!r.homeownerName || !r.address) return res.status(400).json({ error: 'Enter the homeowner\'s name and the property address.' });
     if (!r.homeownerPhone && !isEmail(r.homeownerEmail)) return res.status(400).json({ error: 'Enter the homeowner\'s phone or email so the pro can reach them.' });
