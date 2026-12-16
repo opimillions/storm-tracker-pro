@@ -27,7 +27,7 @@ const SLUG_OF = Object.fromEntries(Object.entries(CATS).map(([slug, c]) => [c.ke
 
 const DEFAULT_SETTINGS = {
   sponsoredEnabled: false,
-  disclosure: 'StormCheck Pro is owned by the founder of First Call Public Adjusters and First Call Appraisal, which are listed in this directory.',
+  disclosure: 'Some firms in this directory may be owned by StormCheck Pro\'s founder; they are marked as such.',
 };
 const SETTINGS = () => dataPath('pro-settings.json');
 function settings() { try { return { ...DEFAULT_SETTINGS, ...JSON.parse(fs.readFileSync(SETTINGS(), 'utf8')) }; } catch { return { ...DEFAULT_SETTINGS }; } }
