@@ -178,6 +178,36 @@ test('Stripe webhook: rejects bad signatures, upgrades on checkout', async () =>
   assert.strictEqual(after.lookupLimit, -1);
 });
 
+test('subscription ends: account is locked (no free plan) until they subscribe again', async () => {
+  const c = client();
+  await c.post('/api/auth/register', { name: 'Lou', email: 'lou@roof.co', password: 'password123' });
+  const me = (await c.get('/api/me')).json.user;
+  const stripe = require('stripe')('sk_test_dummy');
+  const send = async (obj) => {
+    const payload = JSON.stringify({ id: 'evt_' + Math.random().toString(36).slice(2), object: 'event', ...obj });
+    const sig = stripe.webhooks.generateTestHeaderString({ payload, secret: WEBHOOK_SECRET });
+    return c.post('/api/stripe/webhook', payload, { 'Content-Type': 'application/json', 'stripe-signature': sig });
+  };
+  await send({ type: 'checkout.session.completed', data: { object: { id: 'cs_lou', customer: 'cus_lou', subscription: 'sub_lou', customer_email: 'lou@roof.co', metadata: { userId: me._id, tier: 'pro' } } } });
+  let r = await send({ type: 'customer.subscription.deleted', data: { object: { id: 'sub_lou', customer: 'cus_lou', status: 'canceled', metadata: { tier: 'pro' } } } });
+  assert.strictEqual(r.status, 200, r.text);
+  const ended = (await c.get('/api/me')).json.user;
+  assert.strictEqual(ended.accessEnded, true);
+  assert.strictEqual(ended.lookupLimit, 0);
+  r = await c.get('/dashboard');
+  assert.strictEqual(r.status, 302);
+  assert.match(r.headers.get('location'), /\/upgrade\?ended=1/);
+  r = await c.get('/api/watchlist');
+  assert.strictEqual(r.status, 402);
+  assert.strictEqual((await c.get('/upgrade')).status, 200);
+  // Subscribing again unlocks it.
+  r = await send({ type: 'customer.subscription.updated', data: { object: { id: 'sub_lou2', customer: 'cus_lou', status: 'active', metadata: { tier: 'pro' }, items: { data: [] } } } });
+  assert.strictEqual(r.status, 200, r.text);
+  const back = (await c.get('/api/me')).json.user;
+  assert.strictEqual(back.accessEnded, false);
+  assert.notStrictEqual((await c.get('/api/watchlist')).status, 402);
+});
+
 test('phone alerts: subscriptions are saved per user and validated', async () => {
   const c = client();
   await c.post('/api/auth/register', { name: 'Fay', email: 'fay@roof.co', password: 'password123' });

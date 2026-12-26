@@ -29,6 +29,9 @@ function readMfaTicket(ticket) {
   } catch { return null; }
 }
 
+const ENDED_MSG = 'Your StormCheck Pro access has ended. Choose a plan to keep using StormCheck Pro.';
+const ENDED_ALLOWED = [/^\/upgrade$/, /^\/api\/me$/, /^\/api\/stripe\/(checkout|portal)$/, /^\/api\/billing\/status$/, /^\/api\/auth\//];
+
 function requireAuth(req, res, next) {
   const token = req.cookies?.token || req.headers.authorization?.replace('Bearer ', '');
   if (!token) {
@@ -56,6 +59,11 @@ function requireAuth(req, res, next) {
       clearSessionCookie(req, res);
       if (req.path.startsWith('/api/')) return res.status(403).json({ error: 'Account suspended. Contact support.' });
       return res.redirect('/login?error=suspended');
+    }
+    // Subscription ended: only the plan page, billing and sign-out work until they subscribe again.
+    if (user.accessEnded && user.role !== 'admin' && !ENDED_ALLOWED.some(r => r.test(req.path))) {
+      if (req.path.startsWith('/api/')) return res.status(402).json({ error: ENDED_MSG, upgrade: true, accessEnded: true });
+      return res.redirect('/upgrade?ended=1');
     }
     req.user = user;
     next();
