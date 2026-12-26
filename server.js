@@ -101,7 +101,11 @@ app.post('/api/stripe/webhook', express.raw({ type: 'application/json' }), async
           // subscription is actually for, not whatever the account was paused at.
           const tier = active ? billing.tierForSubscription(sub, user) : 'trial';
           await userOps.updateSubscription(user._id, { status: sub.status, tier });
-          await userOps.updateTier(user._id, tier, tierLookupLimit(tier));
+          // When a subscription ends (trial canceled, plan canceled, card failed), the account
+          // is locked instead of dropping to a free plan. Subscribing again unlocks it.
+          const lock = !active && user.role !== 'admin';
+          await userOps.updateTier(user._id, tier, lock ? 0 : tierLookupLimit(tier));
+          await userOps.update(user._id, { accessEnded: lock, ...(lock ? { accessEndedAt: new Date().toISOString() } : {}) });
           if (active) await userOps.update(user._id, { paidTier: tier });
           const endSec = sub.status === 'trialing' && sub.trial_end ? sub.trial_end : sub.current_period_end;
           await userOps.update(user._id, { cancelAt: sub.cancel_at_period_end && endSec ? new Date(endSec * 1000).toISOString() : null });
