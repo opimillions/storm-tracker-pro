@@ -277,7 +277,18 @@ async function showSpot(latlng) {
   if (address) document.getElementById('spotAddr').textContent = exact ? address : `Near ${address.replace(/^NEAR /, '').replace(/\s*\([^)]*\)$/, '')}`;
   // Always send the exact spot held, so Lookup reports this point, not the middle of a county or town.
   const href = `/dashboard?address=${encodeURIComponent(label)}&lat=${lat.toFixed(6)}&lon=${lng.toFixed(6)}`;
-  document.getElementById('spotLink').innerHTML = `<a class="btn-sm" href="${href}">Full hail history here →</a>`;
+  document.getElementById('spotLink').innerHTML = `<a class="btn-sm" href="${href}">Full hail history here →</a><div id="spotCad" style="margin-top:6px"></div>`;
+  // Owner & property record at the county appraisal district (public record; nothing stored).
+  if (exact) {
+    try {
+      const r = await fetch(`/api/appraisal-link?lat=${lat.toFixed(6)}&lon=${lng.toFixed(6)}`);
+      if (r.ok && popup.isOpen()) {
+        const l = await r.json();
+        const el = document.getElementById('spotCad');
+        if (el) el.innerHTML = `<a href="${esc(l.url)}" target="_blank" rel="noopener" data-addr="${esc(address)}" onclick="try{navigator.clipboard.writeText(this.dataset.addr)}catch(e){}" style="font-size:0.85em;font-weight:600">🏛️ Owner record: ${esc(l.name)} ↗</a>`;
+      }
+    } catch { /* optional */ }
+  }
 }
 
 function toggleReports() { if (document.getElementById('showReports').checked) reportsLayer.addTo(map); else map.removeLayer(reportsLayer); }
