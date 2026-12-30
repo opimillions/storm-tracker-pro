@@ -990,6 +990,8 @@ require('./integration-routes')(app, { requireAuth, tierFeatures, db });
 require('./help-routes')(app, { requireAuth, requireAdmin, tierFeatures, db });
 require('./tracking-routes')(app);
 require('./lib/trial-billing').routes(app, { requireAuth, db, stripeFactory: () => require('stripe')(process.env.STRIPE_SECRET_KEY) });
+// Owner & property record: link to the county appraisal district / assessor (nothing stored).
+require('./lib/appraisal').routes(app, { requireAuth });
 require('./recap-routes')(app, { db, requireAuth, requireAdmin });
 require('./security-routes')(app, { db, requireAuth, requireAdmin });
 
