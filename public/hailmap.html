@@ -46,7 +46,42 @@
     .play input[type=range] { flex: 1; min-width: 120px; }
     .muted { color: var(--muted); font-size: 0.82em; }
     .stat { font-size: 0.9em; margin-top: 6px; }
-    @media (max-width: 760px) { body { height: auto; } .panel { width: 100%; border-right: 0; height: auto; overflow: visible; } .days { max-height: 260px; } #map { height: 60vh; flex-basis: 100%; } }
+    /* Property card: slides up when a house is tapped (bottom-right on a computer). */
+    .mapwrap { position: relative; flex: 1 1 400px; display: flex; min-height: 420px; }
+    .mapwrap #map { flex: 1; }
+    .sheet { position: absolute; right: 12px; bottom: 12px; width: 380px; max-width: calc(100% - 24px); max-height: calc(100% - 24px); overflow-y: auto; background: #fff; border-radius: 16px; box-shadow: 0 10px 30px rgba(7, 18, 35, 0.25); z-index: 1000; font-size: 14px; }
+    .sheet[hidden] { display: none; }
+    .sh-head { display: flex; align-items: flex-start; gap: 10px; padding: 14px 14px 10px; position: sticky; top: 0; background: #fff; z-index: 2; border-bottom: 1px solid #eef2f7; }
+    .sh-addr { flex: 1; min-width: 0; }
+    .sh-addr b { display: block; font-size: 1.08em; color: #071223; line-height: 1.25; }
+    .sh-addr span { color: #5b6a80; font-size: 0.88em; }
+    .sh-icon { flex-shrink: 0; width: 40px; height: 40px; border-radius: 10px; border: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 1.1em; text-decoration: none; cursor: pointer; }
+    .sh-dir { background: #2563eb; color: #fff; }
+    .sh-close { background: #f1f5f9; color: #334155; }
+    .sh-photo { margin: 10px 14px 0; border-radius: 12px; overflow: hidden; background: #e2e8f0; aspect-ratio: 16 / 9; display: flex; align-items: center; justify-content: center; color: #5b6a80; font-size: 0.85em; }
+    .sh-photo iframe { width: 100%; height: 100%; border: 0; display: block; }
+    .sh-actions { display: flex; gap: 8px; padding: 12px 14px; flex-wrap: wrap; }
+    .sh-btn { flex: 1 1 140px; min-height: 44px; border-radius: 10px; border: 0; font-weight: 800; font-size: 0.95em; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; padding: 0 12px; }
+    .sh-add { background: #071223; color: #22D3EE; }
+    .sh-add.done { background: #dcfce7; color: #166534; }
+    .sh-report { background: #22D3EE; color: #071223; }
+    .sh-tabs { display: flex; border-top: 1px solid #eef2f7; border-bottom: 1px solid #eef2f7; }
+    .sh-tab { flex: 1; padding: 11px 4px; border: 0; background: none; font-weight: 700; color: #64748b; cursor: pointer; border-bottom: 3px solid transparent; min-height: 44px; }
+    .sh-tab.on { color: #071223; border-bottom-color: #22D3EE; }
+    .sh-pane { padding: 12px 14px 16px; }
+    .sh-pane .row { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; }
+    .sh-pane .row span:first-child { color: #5b6a80; }
+    .sh-pane .row b { white-space: nowrap; }
+    .sh-pane .big { font-size: 1.2em; font-weight: 800; }
+    .sh-days { margin-top: 10px; border-top: 1px solid #eef2f7; padding-top: 8px; }
+    .sh-days h4 { font-size: 0.85em; color: #071223; margin: 0 0 4px; }
+    .sh-days button { display: flex; justify-content: space-between; width: 100%; border: 0; background: none; padding: 7px 0; border-bottom: 1px solid #f1f5f9; cursor: pointer; font-size: 0.95em; text-align: left; }
+    .sh-note { font-size: 0.78em; color: #5b6a80; margin-top: 8px; }
+    @media (max-width: 760px) {
+      .mapwrap { flex-basis: 100%; height: 60vh; }
+      .sheet { position: fixed; left: 0; right: 0; bottom: 0; width: 100%; max-width: 100%; max-height: 72vh; border-radius: 18px 18px 0 0; padding-bottom: env(safe-area-inset-bottom); }
+    }
+    @media (max-width: 760px) { body { height: auto; } .panel { width: 100%; border-right: 0; height: auto; overflow: visible; } .days { max-height: 260px; } #map { height: 100%; } }
   </style>
 <script src="/js/native-app.js"></script>
 </head>
@@ -97,11 +132,31 @@
     <div class="panel-sec">
       <div class="legend" id="legend"></div>
       <div class="muted" style="margin-top:6px">Radar-estimated max hail size (NOAA MRMS), 12Z–12Z.</div>
-      <div class="hold-hint">👆 Press and hold any spot on the map (right-click on a computer) for its address, storm date and hail size.</div>
+      <div class="hold-hint">👆 Zoom in and tap a house (or press and hold anywhere) for its hail history, Street View and county record, and to add it to your Portfolio.</div>
     </div>
     </div>
   </aside>
-  <div id="map" role="application" aria-label="Hail swath map"></div>
+  <div class="mapwrap">
+    <div id="map" role="application" aria-label="Hail swath map"></div>
+    <section class="sheet" id="sheet" hidden aria-label="Property details">
+      <div class="sh-head">
+        <div class="sh-addr"><b id="shAddr">Finding address…</b><span id="shSub"></span></div>
+        <a class="sh-icon sh-dir" id="shDir" href="#" target="_blank" rel="noopener" aria-label="Directions">➤</a>
+        <button class="sh-icon sh-close" onclick="closeSheet()" aria-label="Close">✕</button>
+      </div>
+      <div class="sh-photo" id="shPhoto">Loading Street View…</div>
+      <div class="sh-actions">
+        <button class="sh-btn sh-add" id="shAdd" onclick="addToPortfolio()" disabled>＋ Add to Portfolio</button>
+        <a class="sh-btn sh-report" id="shReport" href="#">Full hail report →</a>
+      </div>
+      <div class="sh-tabs" role="tablist">
+        <button class="sh-tab on" data-tab="weather" onclick="sheetTab('weather')" role="tab">Weather</button>
+        <button class="sh-tab" data-tab="property" onclick="sheetTab('property')" role="tab">Property</button>
+      </div>
+      <div class="sh-pane" id="paneWeather"></div>
+      <div class="sh-pane" id="paneProperty" hidden></div>
+    </section>
+  </div>
 </div>
 
 <script>
@@ -136,7 +191,7 @@ async function init() {
   const me = await fetch('/api/me');
   if (!me.ok) return location = '/login';
   map = L.map('map', { zoomControl: true });
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 17 }).addTo(map);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19, maxNativeZoom: 19 }).addTo(map);
   swath = new L.SwathLayer([], { opacity: 0.7 }).addTo(map);
   reportsLayer.addTo(map);
   enableHoldForDetails();
@@ -226,6 +281,8 @@ function enableHoldForDetails() {
   map.on('zoomstart movestart', cancel);
   // Desktop: right-click. Phones send this too after a hold, so ignore it there.
   map.on('contextmenu', e => { if (!('ontouchstart' in window)) showSpot(e.latlng); });
+  // A plain tap opens the card once zoomed in to street level, so panning around a wide view stays easy.
+  map.on('click', e => { if (map.getZoom() >= 15) showSpot(e.latlng); });
 }
 
 const DEG_MI = 69.17;
@@ -250,44 +307,147 @@ function hailAtSpot(lat, lon) {
   return { here, near, report };
 }
 
+// ── Property card: tap a house (or press and hold anywhere) ──
+let spotMarker = null, spotSeq = 0, spot = null, mapsConfig = null;
+
+function closeSheet() {
+  document.getElementById('sheet').hidden = true;
+  if (spotMarker) { map.removeLayer(spotMarker); spotMarker = null; }
+  spot = null; spotSeq++;
+}
+function sheetTab(t) {
+  document.querySelectorAll('.sh-tab').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  document.getElementById('paneWeather').hidden = t !== 'weather';
+  document.getElementById('paneProperty').hidden = t !== 'property';
+}
+
 async function showSpot(latlng) {
   const { lat, lng } = latlng;
+  const seq = ++spotSeq;
+  const live = () => seq === spotSeq;
+  spot = { lat, lng, address: null, exact: false };
+  if (spotMarker) spotMarker.setLatLng(latlng); else spotMarker = L.circleMarker(latlng, { radius: 9, color: '#fff', weight: 3, fillColor: '#2563eb', fillOpacity: 1 }).addTo(map);
+  const ll = `lat=${lat.toFixed(6)}&lon=${lng.toFixed(6)}`;
+  const $ = id => document.getElementById(id);
+  $('sheet').hidden = false; $('sheet').scrollTop = 0;
+  $('shAddr').textContent = 'Finding address…'; $('shSub').textContent = '';
+  $('shDir').href = `https://www.google.com/maps/dir/?api=1&destination=${lat.toFixed(6)},${lng.toFixed(6)}`;
+  const add = $('shAdd'); add.disabled = true; add.classList.remove('done'); add.textContent = '＋ Add to Portfolio';
+  $('shPhoto').textContent = 'Loading Street View…'; $('shPhoto').style.aspectRatio = ''; $('shPhoto').style.padding = '';
+  sheetTab('weather');
+
+  // Weather: the selected storm day at this spot, then every hail day here.
   const h = currentDate && lastSwath && lastSwath.date === currentDate ? hailAtSpot(lat, lng) : null;
   const size = v => v ? `${v.toFixed(2)}"` : 'None';
-  const body = h ? `
+  $('paneWeather').innerHTML = (h ? `
       <div class="row"><span>Storm date</span><b>${esc(mdY(currentDate))}</b></div>
-      <div class="row"><span>Radar hail at this spot</span><b class="big" style="color:${h.here ? hailColor(h.here) : 'inherit'}">${size(h.here)}</b></div>
+      <div class="row"><span>Radar hail at this house</span><b class="big" style="color:${h.here ? hailColor(h.here) : 'inherit'}">${size(h.here)}</b></div>
       ${h.near > h.here ? `<div class="row"><span>Largest within 1 mile</span><b>${size(h.near)}</b></div>` : ''}
-      ${h.report ? `<div class="row"><span>Ground report${h.report.mi < 0.1 ? '' : ' (' + h.report.mi.toFixed(1) + ' mi)'}</span><b>${(h.report.size || 0).toFixed(2)}"</b></div><div style="color:#5b6a80;font-size:0.9em;text-align:right">${esc(reportWhen(currentDate, h.report.hhmm))}</div>` : ''}`
-    : `<div style="color:#5b6a80">Pick a storm day on the left to see the hail size here.</div>`;
-  const popup = L.popup({ maxWidth: 300 }).setLatLng(latlng)
-    .setContent(`<div class="spot"><div class="addr" id="spotAddr">Finding address…</div>${body}<div id="spotLink"></div></div>`).openOn(map);
+      ${h.report ? `<div class="row"><span>Ground report${h.report.mi < 0.1 ? '' : ' (' + h.report.mi.toFixed(1) + ' mi)'}</span><b>${(h.report.size || 0).toFixed(2)}"</b></div><div class="sh-note" style="text-align:right;margin-top:0">${esc(reportWhen(currentDate, h.report.hhmm))}</div>` : ''}`
+    : `<div class="sh-note" style="margin-top:0">Pick a storm day from the hail days list to see that day's hail size here.</div>`)
+    + `<div class="sh-days" id="shDays"><h4>Hail days at this house</h4><div class="sh-note">Loading…</div></div>`;
+  loadSpotDays(lat, lng, live);
+
+  // Address
   let address = null, exact = false;
   try {
-    const r = await fetch(`/api/reverse-geocode?lat=${lat.toFixed(6)}&lon=${lng.toFixed(6)}`);
+    const r = await fetch(`/api/reverse-geocode?${ll}`);
     const j = await r.json();
     address = r.ok ? j.address : null;
     exact = !!(r.ok && j.exact);
-    if (!r.ok && popup.isOpen()) document.getElementById('spotAddr').textContent = j.error || 'No address found here';
-  } catch { if (popup.isOpen()) document.getElementById('spotAddr').textContent = 'No address found here'; }
-  if (!popup.isOpen()) return;
-  // Rural spots often come back as just a county or a nearby town: say so, and show the coordinates.
+  } catch { /* shown below */ }
+  if (!live()) return;
   const coords = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
-  const label = !address ? coords : (exact ? address : `${coords} (near ${address.replace(/^NEAR /, '').replace(/\s*\([^)]*\)$/, '')})`);
-  if (address) document.getElementById('spotAddr').textContent = exact ? address : `Near ${address.replace(/^NEAR /, '').replace(/\s*\([^)]*\)$/, '')}`;
-  // Always send the exact spot held, so Lookup reports this point, not the middle of a county or town.
-  const href = `/dashboard?address=${encodeURIComponent(label)}&lat=${lat.toFixed(6)}&lon=${lng.toFixed(6)}`;
-  document.getElementById('spotLink').innerHTML = `<a class="btn-sm" href="${href}">Full hail history here →</a><div id="spotCad" style="margin-top:6px"></div>`;
-  // Owner & property record at the county appraisal district (public record; nothing stored).
+  const near = address ? address.replace(/^NEAR /, '').replace(/\s*\([^)]*\)$/, '') : '';
   if (exact) {
+    const i = address.indexOf(',');
+    $('shAddr').textContent = i > 0 ? address.slice(0, i) : address;
+    $('shSub').textContent = i > 0 ? address.slice(i + 1).trim() : '';
+  } else {
+    $('shAddr').textContent = address ? `Near ${near}` : 'No street address here';
+    $('shSub').textContent = coords;
+  }
+  spot.address = exact ? address : null; spot.exact = exact;
+  const label = !address ? coords : (exact ? address : `${coords} (near ${near})`);
+  // Always send the exact spot held, so Lookup reports this point, not the middle of a county or town.
+  $('shReport').href = `/dashboard?address=${encodeURIComponent(label)}&${ll}`;
+  if (exact) { add.disabled = false; } else { add.textContent = 'Zoom in and tap a house to add it'; }
+
+  loadSpotPhoto(lat, lng, address, live);
+  loadSpotProperty(lat, lng, exact ? address : null, live);
+}
+
+async function loadSpotDays(lat, lng, live) {
+  // ~0.4 mile box around the house: the radar cells that cover it.
+  const d = 0.006;
+  try {
+    const r = await fetch(`/api/mesh/days?w=${(lng - d).toFixed(4)}&s=${(lat - d).toFixed(4)}&e=${(lng + d).toFixed(4)}&n=${(lat + d).toFixed(4)}&minIn=0.75&limit=8`);
+    const j = await r.json();
+    if (!live()) return;
+    const el = document.getElementById('shDays'); if (!el) return;
+    const days = (r.ok && j.days) || [];
+    el.innerHTML = `<h4>Hail days at this house (0.75"+)</h4>` + (days.length
+      ? days.map(x => `<button onclick="selectDay('${x.date}')"><span>${esc(mdY(x.date))}</span><b style="color:${hailColor(x.maxIn)}">${x.maxIn.toFixed(2)}"</b></button>`).join('')
+        + `<div class="sh-note">Radar estimate within about a quarter mile. Tap a day to see its swath. The full hail report adds ground reports and dates of loss.</div>`
+      : `<div class="sh-note">No radar hail of 0.75"+ here since ${j.coverage && j.coverage.first ? esc(mdY(j.coverage.first)) : 'radar history began'}.</div>`);
+  } catch { /* optional */ }
+}
+
+async function loadSpotPhoto(lat, lng, address, live) {
+  const box = document.getElementById('shPhoto');
+  try {
+    if (!mapsConfig) { try { mapsConfig = await (await fetch('/api/config/maps')).json(); } catch { mapsConfig = {}; } }
+    const sv = await (await fetch(`/api/streetview?lat=${lat.toFixed(6)}&lon=${lng.toFixed(6)}`)).json();
+    if (!live()) return;
+    if (sv && sv.available && mapsConfig.embedKey) {
+      box.innerHTML = `<iframe title="Street View" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen
+        src="https://www.google.com/maps/embed/v1/streetview?key=${encodeURIComponent(mapsConfig.embedKey)}&pano=${encodeURIComponent(sv.panoId)}&heading=${sv.heading}&pitch=5&fov=80"></iframe>`;
+    } else if (sv && sv.available) {
+      box.innerHTML = `<a href="https://www.google.com/maps/@?api=1&map_action=pano&pano=${encodeURIComponent(sv.panoId)}&heading=${sv.heading}" target="_blank" rel="noopener">Open Street View ↗</a>`;
+    } else {
+      box.textContent = 'No Street View photo on this street.'; box.style.aspectRatio = 'auto'; box.style.padding = '10px';
+    }
+  } catch { if (live()) box.textContent = 'Street View unavailable.'; }
+}
+
+async function loadSpotProperty(lat, lng, address, live) {
+  const pane = document.getElementById('paneProperty');
+  const ll = `${lat.toFixed(6)},${lng.toFixed(6)}`;
+  pane.innerHTML = `<div class="sh-note" style="margin-top:0">Loading…</div>`;
+  let cad = '';
+  if (address) {
     try {
       const r = await fetch(`/api/appraisal-link?lat=${lat.toFixed(6)}&lon=${lng.toFixed(6)}`);
-      if (r.ok && popup.isOpen()) {
+      if (r.ok) {
         const l = await r.json();
-        const el = document.getElementById('spotCad');
-        if (el) el.innerHTML = `<a href="${esc(l.url)}" target="_blank" rel="noopener" data-addr="${esc(address)}" onclick="try{navigator.clipboard.writeText(this.dataset.addr)}catch(e){}" style="font-size:0.85em;font-weight:600">🏛️ Owner record: ${esc(l.name)} ↗</a>`;
+        cad = `<a class="sh-btn sh-report" style="width:100%;margin-bottom:6px" href="${esc(l.url)}" target="_blank" rel="noopener" data-addr="${esc(address)}" onclick="try{navigator.clipboard.writeText(this.dataset.addr)}catch(e){}">🏛️ Owner &amp; property record ↗</a>
+          <div class="sh-note" style="margin-top:0">${esc(l.name)}. Opens the county's public record site with the address copied, so you can paste it into their search for the owner, year built and value.</div>`;
       }
     } catch { /* optional */ }
+  }
+  if (!live()) return;
+  pane.innerHTML = (address ? `<div class="row"><span>Address</span><b style="white-space:normal;text-align:right">${esc(address)}</b></div>` : '')
+    + `<div class="row"><span>Coordinates</span><b>${esc(ll)}</b></div>`
+    + `<div style="margin-top:10px">${cad || '<div class="sh-note">Tap an exact house to get its county record link.</div>'}</div>`
+    + `<div style="display:flex;gap:8px;margin-top:10px"><a class="sh-btn" style="background:#f1f5f9;color:#071223" href="https://www.google.com/maps/search/?api=1&query=${ll}" target="_blank" rel="noopener">Map / satellite ↗</a></div>`;
+}
+
+async function addToPortfolio() {
+  if (!spot || !spot.exact) return;
+  const btn = document.getElementById('shAdd'), seq = spotSeq;
+  btn.disabled = true; btn.textContent = 'Adding…';
+  try {
+    const r = await fetch('/api/watchlist', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Property', address: spot.address, lat: spot.lat, lon: spot.lng }) });
+    const j = await r.json().catch(() => ({}));
+    if (seq !== spotSeq) return;
+    if (!r.ok) throw new Error(j.error || 'Could not add it');
+    btn.classList.add('done');
+    btn.textContent = j.duplicate ? '✓ Already in Portfolio' : '✓ Added · hail alerts on';
+  } catch (e) {
+    if (seq !== spotSeq) return;
+    btn.disabled = false; btn.textContent = '＋ Add to Portfolio';
+    alert(e.message);
   }
 }
 
@@ -333,7 +493,11 @@ async function searchPlace(ev) {
   try {
     const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&countrycodes=us&limit=1&q=${encodeURIComponent(q)}`);
     const d = await r.json();
-    if (d.length) map.setView([+d[0].lat, +d[0].lon], 10);
+    if (d.length) {
+      // A street address goes straight to that house and opens its card.
+      if (/^\s*\d+\s+\S/.test(q)) { map.setView([+d[0].lat, +d[0].lon], 17); showSpot(L.latLng(+d[0].lat, +d[0].lon)); }
+      else map.setView([+d[0].lat, +d[0].lon], 10);
+    }
     else alert('Place not found.');
   } catch (e) { alert('Search unavailable.'); }
 }

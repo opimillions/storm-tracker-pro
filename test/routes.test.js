@@ -250,3 +250,22 @@ test('sign-up rejects emails that could carry code, and pages send a strict CSP'
   assert.match(csp, /default-src 'self'/);
   assert.match(csp, /connect-src 'self'/);
 });
+
+test('hail map: one-tap add to Portfolio keeps the tapped spot and skips duplicates', async () => {
+  const c = client();
+  const reg = await c.post('/api/auth/register', { name: 'Moe', email: 'mapadd@roof.co', password: 'password123' });
+  assert.ok(reg.status < 300, reg.text);
+  const body = { address: '2721 GARDENDALE DR, FORT WORTH, TX 76120', lat: 32.7612, lon: -97.1931 };
+  let r = await c.post('/api/watchlist', body);
+  assert.strictEqual(r.status, 200, r.text);
+  assert.strictEqual(r.json.contact.name, 'Property');
+  assert.strictEqual(r.json.contact.lat, 32.7612);
+  assert.strictEqual(r.json.contact.state, 'TX');
+  r = await c.post('/api/watchlist', { ...body, lat: 32.76121 });
+  assert.strictEqual(r.json.duplicate, true);
+  r = await c.get('/api/watchlist');
+  assert.strictEqual(r.json.contacts.length, 1);
+  // Without coordinates a name is still required.
+  r = await c.post('/api/watchlist', { address: '1 Main St, Dallas, TX 75201' });
+  assert.strictEqual(r.status, 400);
+});
