@@ -131,11 +131,23 @@ module.exports = function(app, { requireAuth, watchlistOps }) {
 
   // Add single contact
   app.post('/api/watchlist', requireAuth, async (req, res) => {
-    const { name, address, phone, email } = req.body;
+    const { address, phone, email } = req.body;
+    // From the Hail Map the spot tapped is already known: keep it, and the name is optional.
+    const lat = Number(req.body.lat), lon = Number(req.body.lon);
+    const fromMap = Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && !(lat === 0 && lon === 0);
+    const name = String(req.body.name || '').trim() || (fromMap ? 'Property' : '');
     if (!name || !address) return res.status(400).json({ error: 'Name and address required' });
     try {
-      // Geocode
-      const geo = await geocodeAddr(address);
+      if (fromMap) {
+        // Already in Portfolio? Same address, or within about 20 yards.
+        const norm = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+        const existing = (await watchlistOps.getForUser(req.user._id)).find(c =>
+          norm(c.formattedAddress || c.address) === norm(address) ||
+          (c.lat != null && Math.abs(c.lat - lat) < 0.0002 && Math.abs(c.lon - lon) < 0.0002));
+        if (existing) return res.json({ success: true, duplicate: true, contact: existing });
+      }
+      // Geocode (skipped when the map gave the exact spot)
+      const geo = fromMap ? { lat, lon, formattedAddress: String(address), state: (String(address).match(/\b([A-Z]{2})\s+\d{5}\b/) || [])[1] || null } : await geocodeAddr(address);
       const contact = await watchlistOps.addContact(req.user._id, {
         name, address, phone: phone||'', email: email||'',
         lat: geo?.lat ?? null, lon: geo?.lon ?? null,
